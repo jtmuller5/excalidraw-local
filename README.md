@@ -1,0 +1,33 @@
+# Excalidraw Local
+
+A Mac app for drawings kept as plain files: every `.excalidraw` file under `~/Excalidraw`,
+with real folders as folders. Agents can drop drawings, Mermaid (`.mmd`) and HTML pages into
+that folder, and the app shows them as they are written.
+
+Also in the app: a chat about the open drawing, split view (drag a file to the canvas's
+edge), shapes nested inside other shapes, your own keys for the drawing tools, and Live
+drawing, which draws a diagram as you describe a system out loud.
+
+## Build and install
+
+```bash
+npm install
+npm run dev               # run from source
+npm test                  # unit tests
+npm run install:mac:adhoc # build, sign ad hoc, copy to /Applications
+```
+
+## Settings → Services
+
+Nothing outside the app is built in. Set these once per install; they are saved in
+`services.json` in the app's data folder (`~/Library/Application Support/Excalidraw Local`).
+
+| Setting | What it is | Needed for |
+|---|---|---|
+| Your name | What prompts call you. Empty means "the user". | Nicer prompts |
+| Live drawing model | An OpenAI-compatible chat endpoint (`http://host:port/v1`) and a model name. A small, fast model works best. | Live drawing |
+| Transcriber | A websocket that takes 16 kHz PCM audio and sends OpenAI realtime transcription events. | Live drawing |
+| Gus server | A Gus server's address. Adds its models to the chat, and is Live drawing's fallback. | Optional |
+
+Models for the chat are added under Settings → Models: any OpenAI-compatible endpoint,
+with its API key kept in the macOS keychain.

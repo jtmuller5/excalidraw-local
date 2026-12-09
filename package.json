@@ -1,0 +1,66 @@
+{
+  "name": "excalidraw-local",
+  "productName": "Excalidraw Local",
+  "version": "1.0.0",
+  "description": "Local Excalidraw with folders, stored as plain .excalidraw files",
+  "main": "./out/main/index.js",
+  "author": "Joe Muller",
+  "private": true,
+  "scripts": {
+    "dev": "npm run fonts && electron-vite dev --watch",
+    "build": "npm run fonts && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "dist": "npm run build && electron-builder --mac dir",
+    "install:mac": "npm run dist && rm -rf \"/Applications/Excalidraw Local.app\" && cp -R \"dist/mac-arm64/Excalidraw Local.app\" /Applications/",
+    "fonts": "node scripts/copy-fonts.mjs && node scripts/patch-excalidraw.mjs",
+    "install:mac:adhoc": "npm run build && electron-builder --mac dir -c.mac.identity=- -c.mac.hardenedRuntime=false && rm -rf \"/Applications/Excalidraw Local.app\" && cp -R \"dist/mac-arm64/Excalidraw Local.app\" /Applications/",
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "build": {
+    "appId": "com.jtmuller5.excalidraw-local",
+    "productName": "Excalidraw Local",
+    "files": [
+      "out/**"
+    ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "target": "dir",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Excalidraw Local listens while you describe a system, to draw it as you talk."
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": "excalidraw",
+        "name": "Excalidraw Drawing",
+        "role": "Editor"
+      },
+      {
+        "ext": "mmd",
+        "name": "Mermaid Diagram",
+        "role": "Viewer"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@excalidraw/mermaid-to-excalidraw": "^2.2.2",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "dompurify": "^3.4.17",
+    "electron": "^44.7.0",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "marked": "^14.1.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.7"
+  },
+  "overrides": {
+    "mermaid": "11.12.1"
+  }
+}

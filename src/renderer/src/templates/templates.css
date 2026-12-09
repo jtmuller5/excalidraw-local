@@ -1,0 +1,208 @@
+/* The template section of the right panel. */
+
+.tp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.tp h4 {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tp h4:first-child {
+  margin-top: 0;
+}
+
+.tp .hint {
+  margin: 0;
+}
+
+.tp-status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.tp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tp-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.tp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tp-tag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tp-tag.warn {
+  background: #e8590c;
+  color: #fff;
+}
+
+.tp-count {
+  color: var(--muted);
+}
+
+.tp-row {
+  display: flex;
+  gap: 6px;
+}
+
+.tp-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.tp-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.tp-button {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hover);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tp-button.primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.tp-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tp-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.tp-changes li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tp-changes .mark {
+  width: 10px;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.tp-changes .added .mark {
+  color: #2f9e44;
+}
+
+.tp-changes .removed .mark {
+  color: #e03131;
+}
+
+.tp-changes .changed .mark {
+  color: #e8590c;
+}
+
+.tp-change-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tp-change-text em {
+  color: var(--muted);
+  font-style: normal;
+}
+
+.tp-behind {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed #e8590c;
+  border-radius: 8px;
+}
+
+.tp-behind strong {
+  color: #e8590c;
+  font-size: 12px;
+}
+
+.tp-warn {
+  margin: 0;
+  color: #e03131;
+}
+
+.tp-quiet {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stale-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #e8590c;
+}
+
+.tp-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tp-done {
+  color: #2f9e44;
+}
+
+.link-button.danger {
+  color: #e03131;
+}

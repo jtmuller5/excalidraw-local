@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "icon": { "id": "play", "color": "terminal.ansiGreen" }
+    },
+    {
+      "label": "Build",
+      "type": "shell",
+      "command": "npm run build",
+      "problemMatcher": [],
+      "icon": { "id": "tools", "color": "terminal.ansiYellow" }
+    },
+    {
+      "label": "Install to Applications",
+      "type": "shell",
+      "command": "npm run install:mac",
+      "problemMatcher": [],
+      "icon": { "id": "package", "color": "terminal.ansiCyan" }
+    }
+  ]
+}
