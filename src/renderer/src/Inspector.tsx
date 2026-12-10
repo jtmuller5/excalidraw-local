@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
+import { linkedUnder, openSource, sourceOf } from './codeLink'
 
-/** What an arrow carries. */
+/** What a shape stands for or an arrow carries, and where it is defined. */
 export type ArrowData = { type?: string; fields?: string; source?: string }
 
 type Props = {
@@ -25,19 +26,22 @@ function common<T>(values: T[]): T | 'mixed' | undefined {
 
 /**
  * The app's own properties for the selected elements, in the right-hand panel:
- * which layer they are on, from what zoom they appear, and for a single arrow, the data
- * it carries. Every change is one undo step and is saved with the drawing.
+ * which layer they are on, from what zoom they appear, and for a single element, what it
+ * stands for and where that is defined (plus, for an arrow, the fields it carries). Every change is one undo step and is saved with the drawing.
  */
 export function Inspector({ ids, zoom, layers, all, replace }: Props) {
   const elements = all()
   const selected = elements.filter((el) => ids.includes(el.id) && !el.isDeleted)
   // A label is edited through its shape, so a selected shape-with-label counts once.
   const targets = selected.filter((el) => !('containerId' in el && el.containerId && ids.includes(el.containerId)))
-  const arrow = targets.length === 1 && targets[0].type === 'arrow' ? targets[0] : null
+  const single = targets.length === 1 ? targets[0] : null
+  const arrow = single?.type === 'arrow' ? single : null
+  // A free-standing label (a class name over its box) opens the shape it sits on.
+  const shapeUnder = single?.type === 'text' && !sourceOf(single) ? linkedUnder(single, elements) : null
 
   const layer = common(targets.map((el) => (el.customData?.layer as string | undefined) ?? ''))
   const minZoom = common(targets.map((el) => el.customData?.minZoom as number | undefined))
-  const savedData = (arrow?.customData?.data ?? {}) as ArrowData
+  const savedData = (single?.customData?.data ?? {}) as ArrowData
 
   const [layerDraft, setLayerDraft] = useState('')
   const [data, setData] = useState<ArrowData>({})
@@ -73,14 +77,6 @@ export function Inspector({ ids, zoom, layers, all, replace }: Props) {
     const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v && v.trim())) as ArrowData
     if (JSON.stringify(clean) === JSON.stringify(savedData)) return
     tag({ data: Object.keys(clean).length ? clean : undefined }, false)
-  }
-
-  const openSource = (): void => {
-    const source = data.source?.trim()
-    if (!source) return
-    // A web address opens in the browser; a file path (with an optional :line) in VS Code Insiders.
-    const url = /^https?:\/\//.test(source) ? source : source.startsWith('/') ? `vscode-insiders://file${source}` : null
-    if (url) window.open(url)
   }
 
   return (
@@ -120,29 +116,31 @@ export function Inspector({ ids, zoom, layers, all, replace }: Props) {
         </div>
       </div>
 
-      {arrow && (
+      {single && (
         <>
           <label className="field">
             <span>Data type</span>
             <input
               className="mono"
               value={data.type ?? ''}
-              placeholder="IncomingSms"
+              placeholder={arrow ? 'IncomingSms' : 'SmsHandler'}
               onChange={(e) => setData({ ...data, type: e.target.value })}
               onBlur={() => saveData(data)}
             />
           </label>
-          <label className="field">
-            <span>Fields</span>
-            <textarea
-              className="mono"
-              rows={4}
-              value={data.fields ?? ''}
-              placeholder={'from: string\nbody: string'}
-              onChange={(e) => setData({ ...data, fields: e.target.value })}
-              onBlur={() => saveData(data)}
-            />
-          </label>
+          {arrow && (
+            <label className="field">
+              <span>Fields</span>
+              <textarea
+                className="mono"
+                rows={4}
+                value={data.fields ?? ''}
+                placeholder={'from: string\nbody: string'}
+                onChange={(e) => setData({ ...data, fields: e.target.value })}
+                onBlur={() => saveData(data)}
+              />
+            </label>
+          )}
           <label className="field">
             <span>Defined in</span>
             <div className="zoom-row">
@@ -153,12 +151,23 @@ export function Inspector({ ids, zoom, layers, all, replace }: Props) {
                 onBlur={() => saveData(data)}
               />
               {data.source?.trim() && (
-                <button className="plain-button" onClick={openSource}>
+                <button className="plain-button" onClick={() => openSource(data.source)}>
                   Open
                 </button>
               )}
             </div>
           </label>
+          {shapeUnder && (
+            <div className="field">
+              <span>Defined in (the shape under this label)</span>
+              <div className="zoom-row">
+                <input value={sourceOf(shapeUnder)} readOnly />
+                <button className="plain-button" onClick={() => openSource(sourceOf(shapeUnder))}>
+                  Open
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

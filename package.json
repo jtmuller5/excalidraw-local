@@ -30,6 +30,14 @@
         "NSMicrophoneUsageDescription": "Excalidraw Local listens while you describe a system, to draw it as you talk."
       }
     },
+    "protocols": [
+      {
+        "name": "Excalidraw Local link",
+        "schemes": [
+          "excalidraw-local"
+        ]
+      }
+    ],
     "fileAssociations": [
       {
         "ext": "excalidraw",

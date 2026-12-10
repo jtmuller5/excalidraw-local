@@ -21,6 +21,7 @@ import { usePresentation } from './usePresentation'
 import { merge } from './inputs'
 import { useDrawingView } from './useDrawingView'
 import { Inspector } from './Inspector'
+import { CodeLinks } from './CodeLinks'
 import { nest } from './nesting'
 import { loadServices } from './services'
 import { useLive } from './live/useLive'
@@ -693,6 +694,7 @@ export function App({ pane }: { pane?: string } = {}) {
               <button onClick={() => actions.newFile('')}>New drawing</button>
             </div>
           )}
+          {doc && !doc.page && <CodeLinks editor={editor} />}
           {doc && !doc.page && <LiveBar state={live.state} onStop={live.end} onDismiss={live.dismiss} onEdit={live.edit} onStrike={live.strike} />}
         </div>
   )
@@ -724,33 +726,6 @@ export function App({ pane }: { pane?: string } = {}) {
           </div>
         )}
         {pane ? editorArea : splitArea}
-        {(view.inputs.length > 0 || view.layers.length > 0) && !doc?.page && (
-          <div className="inputs-bar">
-            {view.inputs.map((input) => (
-              <label key={input.name} className="input-field">
-                <span>{input.name}</span>
-                <select value={view.selection[input.name]} onChange={(e) => choose(input.name, e.target.value)}>
-                  {input.options.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {view.layers.map((layer) => {
-              const on = !view.hiddenLayers.includes(layer)
-              return (
-                <button
-                  key={layer}
-                  className={on ? 'layer-chip on' : 'layer-chip'}
-                  title={on ? `Hide the ${layer} layer` : `Show the ${layer} layer`}
-                  onClick={() => view.toggleLayer(layer)}
-                >
-                  {layer}
-                </button>
-              )
-            })}
-          </div>
-        )}
         {slide && (
           <div className="presenter-bar">
             <button className="icon-button" title="Previous slide (Page Up)" onClick={() => slideCommand('prev')}>
@@ -785,6 +760,37 @@ export function App({ pane }: { pane?: string } = {}) {
           </button>
         </header>
         <div className="panel-body" hidden={panel !== 'properties'}>
+          {(view.inputs.length > 0 || view.layers.length > 0) && doc && !doc.page && (
+            <section className="view-controls">
+              {view.inputs.map((input) => (
+                <label key={input.name} className="input-field">
+                  <span>{input.name}</span>
+                  <select value={view.selection[input.name]} onChange={(e) => choose(input.name, e.target.value)}>
+                    {input.options.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {view.layers.length > 0 && (
+                <div className="layer-chips">
+                  {view.layers.map((layer) => {
+                    const on = !view.hiddenLayers.includes(layer)
+                    return (
+                      <button
+                        key={layer}
+                        className={on ? 'layer-chip on' : 'layer-chip'}
+                        title={on ? `Hide the ${layer} layer` : `Show the ${layer} layer`}
+                        onClick={() => view.toggleLayer(layer)}
+                      >
+                        {layer}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )}
           {doc && !doc.page && (
             <TemplatePanel
               path={doc.path}
@@ -803,7 +809,7 @@ export function App({ pane }: { pane?: string } = {}) {
             <Inspector ids={onScreen(picked.ids)} zoom={picked.zoom} layers={view.layers} all={view.all} replace={view.replace} />
           ) : (
             <p className="hint panel-hint">
-              {doc?.page ? 'Pages have no properties here.' : 'Select something on the canvas to set its layer, when it appears, or what an arrow carries.'}
+              {doc?.page ? 'Pages have no properties here.' : 'Select something on the canvas to set its layer, when it appears, or the code it stands for.'}
             </p>
           )}
         </div>

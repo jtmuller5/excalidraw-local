@@ -7,6 +7,7 @@ import { registerSkillIpc } from './skill'
 import { registerModelIpc } from './models'
 import { registerLiveIpc } from './live'
 import { registerServicesIpc } from './services'
+import { LINK_SCHEME, linkTarget } from '../link'
 
 // Drawings are plain .excalidraw files in real folders, so Finder, Spotlight and git
 // all work on them, and excalidraw.com can open them too.
@@ -288,6 +289,15 @@ function requestOpen(file: string): void {
 app.on('open-file', (e, file) => {
   e.preventDefault()
   requestOpen(file)
+})
+
+// `excalidraw-local://open?path=…` links, from an agent or a browser. The installed app
+// registers the scheme through its Info.plist; this covers a development build.
+app.setAsDefaultProtocolClient(LINK_SCHEME)
+app.on('open-url', (e, link) => {
+  e.preventDefault()
+  const target = linkTarget(link, ROOT)
+  if (target) requestOpen(target)
 })
 
 function createWindow(query: Record<string, string> = {}): void {

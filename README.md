@@ -8,6 +8,22 @@ Also in the app: a chat about the open drawing, split view (drag a file to the c
 edge), shapes nested inside other shapes, your own keys for the drawing tools, and Live
 drawing, which draws a diagram as you describe a system out loud.
 
+## Code links
+
+A shape or arrow can say where the thing it stands for is defined: `customData.data.source`,
+a file path with an optional `:line`, or a web address. Set it in the Properties tab, or
+have an agent write it.
+
+- ⌘/Ctrl+click a shape, or a label laid over one, to open its file in VS Code Insiders.
+- Hold ⌘/Ctrl to outline every shape that has a link. The one under the pointer is what a
+  click opens.
+
+## Links to drawings
+
+`excalidraw-local://open?path=<path under ~/Excalidraw, URL-encoded>` opens that drawing,
+launching the app if needed. Right-click a file and choose Copy Link to get one. An agent
+can open one with `open "<link>"`. Paths outside `~/Excalidraw` are refused.
+
 ## Build and install
 
 ```bash

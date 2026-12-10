@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
-import type { DragEvent, ReactNode } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { DragEvent, MouseEvent, ReactNode } from 'react'
 import type { TreeNode } from '../../shared'
 import { FILE_DRAG_TYPE } from './split'
+import { ContextMenu } from './ContextMenu'
+import type { MenuState } from './ContextMenu'
+import { drawingLink } from '../../link'
 
 type Actions = {
   open(path: string): void
@@ -95,6 +98,29 @@ function NameInput({ initial, onDone }: { initial: string; onDone(name: string):
 export function Sidebar({ tree, marks, current, second, renaming, error, actions, onCollapse }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]')))
   const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const [menu, setMenu] = useState<MenuState>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+
+  const copy = (text: string): void => void navigator.clipboard.writeText(text)
+
+  /** The right-click menu for a file or folder. */
+  const openMenu = (e: MouseEvent, node: TreeNode): void => {
+    e.preventDefault()
+    e.stopPropagation()
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: 'Copy Name', run: () => copy(node.name) },
+        ...(node.type === 'file' ? [{ label: 'Copy Link', run: () => copy(drawingLink(node.path)) }] : []),
+        'separator',
+        { label: 'Rename', run: () => actions.startRename(node.path) },
+        { label: 'Move to Trash', run: () => actions.trash(node) },
+        'separator',
+        { label: 'Reveal in Finder', run: () => actions.reveal(node.path) }
+      ]
+    })
+  }
 
   useEffect(() => localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])), [collapsed])
 
@@ -155,6 +181,7 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
           }}
           onClick={() => (isFolder ? toggle(node.path) : actions.open(node.path))}
           onDoubleClick={() => !isFolder && actions.startRename(node.path)}
+          onContextMenu={(e) => openMenu(e, node)}
         >
           <span className={`chevron ${open ? 'open' : ''}`}>{isFolder && <Icon name="chevron" />}</span>
           <Icon name={isFolder ? 'folder' : node.path.endsWith('.html') ? 'page' : marks[node.path] === 'template' ? 'template' : 'file'} />
@@ -213,6 +240,7 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
         {tree.length ? tree.map((node) => renderNode(node, 0)) : <p className="hint">Nothing here yet. Create a drawing or a folder above.</p>}
       </div>
       {error && <footer className="error">{error}</footer>}
+      <ContextMenu menu={menu} onClose={closeMenu} />
     </aside>
   )
 }

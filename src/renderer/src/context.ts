@@ -22,13 +22,13 @@ type El = ExcalidrawElement & {
 
 const round = (n: number): number => Math.round(n)
 
-/** The app's own properties of an element: its layer, zoom threshold and arrow data. */
+/** The app's own properties of an element: its layer, zoom threshold and data (what it is or carries, and where that is defined). */
 function tags(el: ExcalidrawElement): string {
   const data = el.customData?.data as { type?: string; fields?: string; source?: string } | undefined
   return [
     typeof el.customData?.layer === 'string' ? ` [layer ${el.customData.layer}]` : '',
     typeof el.customData?.minZoom === 'number' ? ` [shown from ${Math.round(el.customData.minZoom * 100)}% zoom]` : '',
-    data?.type ? ` carries ${data.type}` : '',
+    data?.type ? (el.type === 'arrow' ? ` carries ${data.type}` : ` is ${data.type}`) : '',
     data?.fields ? ` {${data.fields.replace(/\s*\n\s*/g, '; ')}}` : '',
     data?.source ? ` (defined in ${data.source})` : ''
   ].join('')
