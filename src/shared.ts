@@ -10,6 +10,13 @@ export type TreeNode = {
   schema?: true
 }
 
+/**
+ * Merged drawings live in this hidden folder until saved: out of the file tree, deleted when
+ * their tab closes and on every launch.
+ */
+export const MERGED_FOLDER = '.merged'
+export const isMerged = (path: string): boolean => path.startsWith(MERGED_FOLDER + '/')
+
 /** A search over the things drawings are tagged with. */
 export type SearchQuery = { text?: string; type?: string; exact?: boolean; folder?: string }
 export type SearchHit = { path: string; matches: { id: string; type: string; name?: string }[] }
@@ -85,6 +92,10 @@ export type Api = {
   /** Write a folder's own schema, or with null remove it. */
   setSchema(folder: string, schema: Schema | null): Promise<void>
   searchDrawings(query: SearchQuery): Promise<SearchHit[]>
+  /** Write a temporary drawing (a merge, a flattened trace) to the merged folder. Returns its path. */
+  createMerged(name: string, content: string): Promise<string>
+  /** Delete a temporary drawing. Refuses anything outside the merged folder. */
+  discardMerged(path: string): Promise<void>
   /** Every folder schema in the drawings folder. */
   listSchemas(): Promise<FolderSchema[]>
   /** Called when the app is asked to open a drawing, from Finder or `open -a`. */

@@ -180,6 +180,11 @@ export function trace(elements: readonly El[], selected: readonly string[], dire
   return { elements: fade(clean, g, keep, tint), count }
 }
 
+/** Fade every element not in `keep`, as a view (see `undim`). */
+export function dimAllBut(elements: readonly El[], keep: Set<string>): El[] {
+  return undim(elements).map((el) => (el.isDeleted || keep.has(el.id) ? el : restyle(el, { opacity: FADED })))
+}
+
 /** Keep the shapes arrows only leave (starters) or only reach (leaves). */
 export function focusEnds(elements: readonly El[], ends: Ends): { elements: El[]; count: number } {
   const clean = undim(elements)

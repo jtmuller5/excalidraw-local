@@ -1,5 +1,5 @@
 import type { Direction, Ends } from './trace'
-import type { Direction as LayoutDirection } from './layout'
+import type { Layout } from './layout'
 import type { ArrowStyle } from './live/graph'
 
 type Props = {
@@ -11,7 +11,10 @@ type Props = {
   onClear(): void
   arrowStyle: ArrowStyle | 'mixed' | null
   onArrowStyle(style: ArrowStyle): void
-  onLayout(direction: LayoutDirection): void
+  onLayout(layout: Layout): void
+  /** The drawing has a schema to lay out bands by. */
+  canBand: boolean
+  layout: Layout | null
 }
 
 // Buttons here must not take the keyboard, or Excalidraw's shortcuts stop working.
@@ -21,7 +24,7 @@ const keepFocus = (e: { preventDefault(): void }): void => e.preventDefault()
  * Tools for the whole drawing: trace the arrows from the selection, focus on where they start
  * or end, draw the arrows elbowed or straight, and lay the drawing out by its arrows.
  */
-export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arrowStyle, onArrowStyle, onLayout }: Props) {
+export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arrowStyle, onArrowStyle, onLayout, canBand, layout }: Props) {
   const button = (label: string, title: string, run: () => void, disabled = false, on = false) => (
     <button className={on ? 'plain-button on' : 'plain-button'} title={title} disabled={disabled} onMouseDown={keepFocus} onClick={run}>
       {label}
@@ -47,9 +50,10 @@ export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arro
           {button('Straight', 'Draw every arrow between two shapes as a straight line', () => onArrowStyle('straight'), false, arrowStyle === 'straight')}
         </div>
       )}
-      {arrowStyle && (
+      {(arrowStyle || canBand) && (
         <div className="trace-row">
           <span>Layout</span>
+          {canBand && button('Bands', 'One band per type in the schema, grouped by package', () => onLayout('bands'), false, layout === 'bands')}
           {button('Top down', 'One row per step along the arrows', () => onLayout('down'))}
           {button('Left to right', 'One column per step along the arrows', () => onLayout('right'))}
         </div>

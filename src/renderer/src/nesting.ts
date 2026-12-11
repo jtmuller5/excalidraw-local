@@ -22,7 +22,7 @@ type Data = { parentId?: string; unnested?: string } & Record<string, unknown>
 
 const data = (el: El): Data => (el.customData ?? {}) as Data
 const live = (el: El): boolean => !el.isDeleted
-const nestable = (el: El): boolean => live(el) && NESTABLE.has(el.type) && !(el.type === 'text' && el.containerId) && !el.frameId
+const nestable = (el: El): boolean => live(el) && NESTABLE.has(el.type) && !(el.type === 'text' && el.containerId) && !el.frameId && !el.customData?.layoutShape
 const area = (el: El): number => Math.abs(el.width * el.height)
 
 function inside(child: El, parent: El): boolean {
@@ -62,7 +62,8 @@ export function nest(elements: readonly El[], versions: ReadonlyMap<string, numb
   const byId = new Map(elements.map((el) => [el.id, el]))
   const changed = new Set(elements.filter((el) => versions.get(el.id) !== el.version).map((el) => el.id))
   if (!changed.size) return null
-  const containers = elements.filter((el) => live(el) && CONTAINERS.has(el.type) && !el.frameId)
+  // Bands and package groups a layout draws sit behind shapes without holding them.
+  const containers = elements.filter((el) => live(el) && CONTAINERS.has(el.type) && !el.frameId && !el.customData?.layoutShape)
   const parentOf = (el: El): string | undefined => {
     const id = data(el).parentId
     return id && byId.get(id) && live(byId.get(id)!) ? id : undefined

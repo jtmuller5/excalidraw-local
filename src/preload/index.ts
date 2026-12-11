@@ -74,6 +74,8 @@ const api: Api = {
   setSchema: call('setSchema'),
   searchDrawings: call('searchDrawings'),
   listSchemas: call('listSchemas'),
+  createMerged: call('createMerged'),
+  discardMerged: call('discardMerged'),
   onOpenRequest: listen('openRequest'),
   onOpenSettings: listen('openSettings'),
   reveal: call('reveal'),

@@ -1,8 +1,9 @@
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, shell } from 'electron'
-import { existsSync, mkdirSync, promises as fs, watch, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, promises as fs, rmSync, watch, writeFileSync } from 'fs'
 import { basename, dirname, join, relative, resolve, sep } from 'path'
 import { pathToFileURL } from 'url'
 import type { TemplateIndex, TreeNode } from '../shared'
+import { isMerged, MERGED_FOLDER } from '../shared'
 import { registerSkillIpc } from './skill'
 import { registerModelIpc } from './models'
 import { registerLiveIpc } from './live'
@@ -128,6 +129,19 @@ function registerIpc(): void {
     const p = freePath(abs(parent), cleanName(name), EXT)
     await fs.writeFile(p, content)
     return rel(p)
+  })
+
+  ipcMain.handle('createMerged', async (_e, name: string, content: string) => {
+    const dir = join(ROOT, MERGED_FOLDER)
+    await fs.mkdir(dir, { recursive: true })
+    const p = freePath(dir, cleanName(name), EXT)
+    await fs.writeFile(p, content)
+    return rel(p)
+  })
+
+  ipcMain.handle('discardMerged', async (_e, path: string) => {
+    if (!isMerged(path) || path.includes('..')) throw new Error(`Not a merged drawing: ${path}`)
+    await fs.rm(abs(path), { force: true })
   })
 
   ipcMain.handle('templateIndex', () => templateIndex())
@@ -405,6 +419,8 @@ function registerPresentationIpc(): void {
 
 app.whenReady().then(() => {
   mkdirSync(ROOT, { recursive: true })
+  // Merges and flattened traces are temporary: none survive a restart.
+  rmSync(join(ROOT, MERGED_FOLDER), { recursive: true, force: true })
   registerIpc()
   registerPresentationIpc()
   registerSkillIpc()

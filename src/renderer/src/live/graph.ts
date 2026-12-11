@@ -1,5 +1,6 @@
 import { convertToExcalidrawElements, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
+import { route } from '../route'
 
 // The drawing as the model sees it (components, what holds what, what connects to what),
 // and the model's changes turned back into shapes. The model never gives coordinates:
@@ -593,7 +594,7 @@ export function applyOps(
       const a = find(el.startBinding.elementId)
       const b = find(el.endBinding.elementId)
       if (a && b && (touched.has(a.id) || touched.has(b.id))) {
-        if (el.elbowed) routeElbow(el, a, b, obstaclesFor(restored, a, b))
+        if (el.elbowed) routeElbow(el, a, b, obstaclesFor(restored, a, b), restored)
         else routeArrow(el, a, b)
       }
     } else if (isNode(el) && touched.has(el.id)) {
@@ -687,7 +688,8 @@ function obstaclesFor(all: El[], a: El, b: El): Rect[] {
     for (let p = parent(el); p; p = parent(p)) if (p.id === end.id) return true
     return false
   }
-  return all.filter((n) => isNode(n) && !skip.has(n.id) && !within(n, a) && !within(n, b))
+  // Bands and package groups sit behind everything: lines cross them freely.
+  return all.filter((n) => isNode(n) && !n.customData?.layoutShape && !skip.has(n.id) && !within(n, a) && !within(n, b))
 }
 
 function crosses(p: Point, q: Point, r: Rect): boolean {
@@ -741,9 +743,27 @@ function simplify(points: Point[]): Point[] {
   return out
 }
 
-function routeElbow(arrow: El, a: El, b: El, obstacles: Rect[]): void {
-  const [sa, sb] = sides(a, b)
-  const points = simplify(orthogonal(anchor(a, sa), anchor(b, sb), sa === 'left' || sa === 'right', obstacles))
+function routeElbow(arrow: El, a: El, b: El, obstacles: Rect[], everything: El[] = []): void {
+  let [sa, sb] = sides(a, b)
+  // A row (a method in a class box) is joined at its side, never through its box's header:
+  // rows stacked one above the other are left and reached on the right.
+  const row = (el: El): boolean => typeof el.customData?.parentId === 'string'
+  if ((row(a) || row(b)) && (sa === 'top' || sa === 'bottom')) [sa, sb] = ['right', 'right']
+  const s = anchor(a, sa)
+  const t = anchor(b, sb)
+  const plain = orthogonal(s, t, sa === 'left' || sa === 'right', obstacles)
+  // The box a row sits in, which the route leaves before it turns.
+  const holder = (el: El): Rect | undefined => {
+    let box: El | undefined
+    for (let p = el.customData?.parentId as string | undefined; p; p = box?.customData?.parentId as string | undefined) {
+      const next = everything.find((e) => e.id === p && live(e))
+      if (!next) break
+      box = next
+    }
+    return box
+  }
+  const around = sa === sb || blocked(plain, obstacles).length ? route(s, sa, t, sb, obstacles, holder(a), holder(b)) : null
+  const points = simplify(around ?? plain)
   const [x, y] = points[0]
   const relative = points.map(([px, py]) => [px - x, py - y] as Point)
   arrow.x = x
@@ -803,7 +823,7 @@ export function setArrowStyle(all: readonly ExcalidrawElement[], style: ArrowSty
   const els = all.map((el) => ({ ...el })) as unknown as El[]
   const changed = new Set<string>()
   for (const { arrow, a, b } of joined(els)) {
-    if (style === 'elbow') routeElbow(arrow, a, b, obstaclesFor(els, a, b))
+    if (style === 'elbow') routeElbow(arrow, a, b, obstaclesFor(els, a, b), els)
     else {
       arrow.elbowed = false
       arrow.fixedSegments = null

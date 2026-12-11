@@ -1687,3 +1687,26 @@ body {
   color: var(--muted);
   font-size: 10px;
 }
+
+.merge-button {
+  align-self: center;
+  margin: 0 8px 0 auto;
+  padding: 3px 10px;
+  font-size: 12px;
+  -webkit-app-region: no-drag;
+}
+
+.view-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* A merge's sources: plain until one is highlighted. */
+.layer-chip.source-chip {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.merge-row {
+  align-items: center;
+}

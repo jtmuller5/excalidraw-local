@@ -26,13 +26,17 @@ import { EditorTabs } from './EditorTabs'
 import { useTabs } from './useTabs'
 import { Resizer } from './Resizer'
 import { SchemaDialog } from './SchemaDialog'
+import { createMerge, finish, mergeable, saveFolderOf } from './drawingOps'
+import { highlight, sourcesOf } from './merge'
+import { bands, layoutOf } from './layout'
+import { isMerged } from '../../shared'
 import type { FolderSchema, Schema } from '../../schema'
 import { SCHEMA_FILE } from '../../schema'
 import { focusEnds, trace, undim } from './trace'
 import type { Direction, Ends } from './trace'
 import { DrawingTools } from './DrawingTools'
 import { layered } from './layout'
-import type { Direction as LayoutDirection } from './layout'
+import type { Layout } from './layout'
 import { arrowStyleOf, setArrowStyle } from './live/graph'
 import type { ArrowStyle } from './live/graph'
 import { nest } from './nesting'
@@ -161,7 +165,11 @@ export function App({ pane }: { pane?: string } = {}) {
   const docPath = doc?.path ?? null
   const loadSchema = useCallback(() => {
     if (!docPath) return setSchema(null)
-    api.getSchema(docPath).then(setSchema, () => setSchema(null))
+    // A merge uses the schema of the drawings it was made from.
+    const where = isMerged(docPath)
+      ? api.read(docPath).then((raw) => [saveFolderOf(JSON.parse(raw).elements ?? []), true] as const)
+      : Promise.resolve([docPath, false] as const)
+    where.then(([path, isFolder]) => api.getSchema(path, isFolder)).then(setSchema, () => setSchema(null))
   }, [docPath])
   useEffect(loadSchema, [loadSchema])
   // The file watcher's callback is made once, so it reaches the current loader through a ref.
@@ -238,6 +246,8 @@ export function App({ pane }: { pane?: string } = {}) {
   const revealRef = useRef<(ids: string[]) => void>(() => undefined)
   // What the trace on screen shows, or null when nothing is traced.
   const [traced, setTraced] = useState<string | null>(null)
+  // In a merged drawing, the source whose part is highlighted.
+  const [lit, setLit] = useState<string | null>(null)
   const pending = useRef<Scene | null>(null)
   const lastSaved = useRef<string | null>(null)
   // What we believe the open file holds on disk, to tell our own writes from outside edits.
@@ -337,6 +347,7 @@ export function App({ pane }: { pane?: string } = {}) {
     const data = JSON.parse(raw)
     setMeta({ ...(data.template ? { template: data.template } : {}), ...(data.basedOn ? { basedOn: data.basedOn } : {}) })
     setTraced(null)
+    setLit(null)
     const shown = view.open(path, undim(data.elements ?? []), data.appState?.zoom?.value ?? 1)
     pathRef.current = path
     lastSaved.current = null
@@ -515,6 +526,7 @@ export function App({ pane }: { pane?: string } = {}) {
   /** Fade everything a trace or focus leaves out. Every layer shows while it is on. */
   const showTrace = (make: (elements: ExcalidrawElement[]) => { elements: ExcalidrawElement[]; count: number }, what: string): void => {
     view.revealLayers(true)
+    setLit(null)
     const { elements, count } = make(view.all())
     view.restyle(elements)
     setTraced(`${what}: ${count} ${count === 1 ? 'shape' : 'shapes'}`)
@@ -530,14 +542,18 @@ export function App({ pane }: { pane?: string } = {}) {
 
   /** Redraw every arrow between two shapes elbowed or straight. One undo step. */
   const arrowStyle = (style: ArrowStyle): void => {
-    if (traced) clearTrace()
+    if (traced || lit) clearTrace()
+    setLit(null)
     view.replace(setArrowStyle(view.all(), style))
   }
 
-  /** Lay the drawing out by its arrows, with elbow arrows, and fit it on screen. One undo step. */
-  const layout = (direction: LayoutDirection): void => {
-    if (traced) clearTrace()
-    view.replace(setArrowStyle(layered(view.all(), direction), 'elbow'))
+  /** Lay the drawing out (in bands by type, or by its arrows), with elbow arrows, and fit it on screen. One undo step. */
+  const layout = (mode: Layout): void => {
+    if (traced || lit) clearTrace()
+    setLit(null)
+    const types = schema?.schema
+    if (mode === 'bands' && !types?.types.length) return
+    view.replace(mode === 'bands' ? finish(bands(view.all(), types!)) : setArrowStyle(layered(view.all(), mode), 'elbow'))
     requestAnimationFrame(() =>
       editor.current?.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: FIT_ZOOM_FACTOR, animate: true })
     )
@@ -622,9 +638,10 @@ export function App({ pane }: { pane?: string } = {}) {
     setDoc((d) => d && { ...d, path })
   }, [])
 
-  /** Close tabs, showing another (or nothing) when the open drawing is among them. */
+  /** Close tabs, showing another (or nothing) when the open drawing is among them. A merge closed is deleted. */
   const closeTabs = useCallback(
     (paths: string[], keep?: string) => {
+      for (const p of paths) if (isMerged(p)) void api.discardMerged(p).catch(() => undefined)
       const next = tabs.close(paths, keep)
       if (next === null) {
         void flush()
@@ -698,6 +715,36 @@ export function App({ pane }: { pane?: string } = {}) {
       }),
     reveal: (path: string) => void api.reveal(path).catch(fail),
     startRename: setRenaming,
+    merge: () =>
+      run(async () => {
+        await flush()
+        await open(await createMerge(mergeable(tabs.tabs), nameOf))
+      }),
+    /** Keep a merge: move it beside its sources and start naming it. */
+    saveMerged: () =>
+      run(async () => {
+        const path = pathRef.current
+        if (!path || !isMerged(path)) return
+        if (lit) clearTrace()
+        setLit(null)
+        await flush()
+        const moved = await api.move(path, saveFolderOf(view.all()))
+        repoint(path, moved)
+        tabs.repoint(path, moved)
+        setRenaming(moved)
+      }),
+    /** Fade everything one source of a merge did not add, or with the same source again, show it all. */
+    highlightSource: (source: string) => {
+      if (traced) view.revealLayers(false)
+      setTraced(null)
+      if (lit === source) {
+        view.restyle(undim(view.all()))
+        setLit(null)
+      } else {
+        view.restyle(highlight(view.all(), source))
+        setLit(source)
+      }
+    },
     openAt: (path: string, ids: string[]) => {
       if (path === pathRef.current) return reveal(ids)
       revealAfterOpen.current = { path, ids }
@@ -836,6 +883,13 @@ export function App({ pane }: { pane?: string } = {}) {
             nameOf={nameOf}
             onOpen={(path) => void open(path)}
             onClose={closeTabs}
+            trail={
+              mergeable(tabs.tabs).length >= 2 ? (
+                <button className="plain-button merge-button" title="Combine every open drawing into one" onClick={actions.merge}>
+                  Merge
+                </button>
+              ) : undefined
+            }
             lead={
               sidebarOpen ? undefined : (
                 <button className="icon-button editor-tabs-lead" title="Show sidebar (⌘\)" onClick={toggleSidebar}>
@@ -881,8 +935,22 @@ export function App({ pane }: { pane?: string } = {}) {
           </button>
         </header>
         <div className="panel-body" hidden={panel !== 'properties'}>
-          {(view.inputs.length > 0 || view.layers.length > 0) && doc && !doc.page && (
+          {(view.inputs.length > 0 || view.layers.length > 0 || (doc && isMerged(doc.path))) && doc && !doc.page && (
             <section className="view-controls">
+              {isMerged(doc.path) && (
+                <div className="layer-chips merge-row">
+                  <span className="view-label">Highlight</span>
+                  {sourcesOf(view.all()).map((source) => (
+                    <button key={source} className={lit === source ? 'layer-chip source-chip on' : 'layer-chip source-chip'} title={`Fade what ${source} did not add`} onClick={() => actions.highlightSource(source)}>
+                      {source}
+                    </button>
+                  ))}
+                  <span className="spacer" />
+                  <button className="plain-button" title="Keep this merge beside the drawings it was made from" onClick={actions.saveMerged}>
+                    Save
+                  </button>
+                </div>
+              )}
               {view.inputs.map((input) => (
                 <label key={input.name} className="input-field">
                   <span>{input.name}</span>
@@ -920,6 +988,8 @@ export function App({ pane }: { pane?: string } = {}) {
               onFocus={focusOn}
               onClear={clearTrace}
               arrowStyle={arrowStyleOf(view.all())}
+              canBand={!!schema?.schema.types.length}
+              layout={layoutOf(view.all())}
               onArrowStyle={arrowStyle}
               onLayout={layout}
             />
