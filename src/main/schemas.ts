@@ -1,12 +1,11 @@
-import { ipcMain } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { parseSchema, SCHEMA_FILE, schemaFolders, serializeSchema } from '../schema'
 import type { FolderSchema, Schema } from '../schema'
 import type { SearchHit, SearchQuery } from '../shared'
 
-// Folder schemas on disk, and the search over the tags they give drawings. Shared by the
-// app (through IPC) and the MCP server, which calls these directly.
+// Folder schemas on disk, and the search over the tags they give drawings. Plain Node, so
+// the MCP server can use it too; the app reaches it through schemaIpc.ts.
 
 /** The schema that applies to a drawing or folder: the nearest `.schema.json` at or above it. */
 export async function schemaFor(root: string, path: string, isFolder = false): Promise<FolderSchema | null> {
@@ -108,20 +107,4 @@ export function rank(hits: SearchHit[]): { name: string; type: string; drawings:
       count.set(key, entry)
     }
   return [...count.values()].map((e) => ({ name: e.name, type: e.type, drawings: e.drawings.size })).sort((a, b) => b.drawings - a.drawings || a.name.localeCompare(b.name))
-}
-
-export function registerSchemaIpc(root: string, check: (rel: string) => void): void {
-  ipcMain.handle('getSchema', (_e, path: string, isFolder?: boolean) => {
-    check(path)
-    return schemaFor(root, path, isFolder)
-  })
-  ipcMain.handle('setSchema', (_e, folder: string, schema: Schema | null) => {
-    check(folder)
-    return writeSchema(root, folder, schema)
-  })
-  ipcMain.handle('listSchemas', async () => Promise.all((await schemaFoldersIn(root)).map(async (folder) => (await schemaFor(root, folder, true))!)))
-  ipcMain.handle('searchDrawings', (_e, query: SearchQuery) => {
-    if (query.folder) check(query.folder)
-    return searchDrawings(root, query)
-  })
 }

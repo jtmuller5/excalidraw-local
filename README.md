@@ -4,9 +4,22 @@ A Mac app for drawings kept as plain files: every `.excalidraw` file under `~/Ex
 with real folders as folders. Agents can drop drawings, Mermaid (`.mmd`) and HTML pages into
 that folder, and the app shows them as they are written.
 
-Also in the app: a chat about the open drawing, split view (drag a file to the canvas's
-edge), shapes nested inside other shapes, your own keys for the drawing tools, and Live
-drawing, which draws a diagram as you describe a system out loud.
+Also in the app: tabs, a chat about the open drawing, split view (drag a file to the
+canvas's edge), shapes nested inside other shapes, your own keys for the drawing tools, and
+Live drawing, which draws a diagram as you describe a system out loud.
+
+## Schemas and search
+
+A folder can have a schema: the kinds of thing its drawings show (Resource, Service, DAO…),
+in order, each with a colour, and some marked "to the side" (outside services and the like).
+It lives in the folder's `.schema.json` and applies to every drawing in the folder and below,
+until a deeper folder has its own. Right-click a folder for Add/Edit Schema, or the empty
+part of the tree for the schema every drawing uses.
+
+Tag a shape with a type and a name (a class name, a flag) under Properties; agents write
+them as `customData.schemaType` (the type's id) and `customData.schemaName`. The search box
+above the tree finds tagged things by name and type across every drawing, and opens a match
+with it selected.
 
 ## Code links
 
@@ -27,8 +40,39 @@ The Properties tab has tools for the whole drawing:
   out. Every layer shows while a trace is on. Focus shows only the Starters (shapes arrows
   only leave) or the Leaves (shapes arrows only reach). The fading is never saved.
 - **Arrows** redraws every arrow between two shapes as an elbow or a straight line.
-- **Layout** lays the drawing out by its arrows, top down or left to right. Each shape moves
-  with everything inside it. ⌘Z undoes it.
+- **Layout** lays the drawing out. Bands (with a schema) gives each type a band, in schema
+  order, with shapes grouped by the folder their code is in and side types in a column to
+  the right. Top down and Left to right lay it out by its arrows, one step per row or
+  column. Each shape moves with everything inside it, and ⌘Z undoes it.
+- **Flatten**, while a trace is on, opens the traced call chain as its own drawing: one row
+  per step, a class at every step one of its methods is on, holding only those methods.
+- **Regenerate** redraws a code diagram from its code, when the diagram skill's
+  `kinds/code-diagram/regenerate.py` exists.
+
+Elbow arrows route along the gaps between boxes, and an arrow into a method row arrives at
+the row's side.
+
+## Merging drawings
+
+With two or more drawings open, **Merge** in the tab strip combines them into one. A thing
+in several of them (same type and name) is drawn once, with the rows the others add; an
+arrow found twice is drawn once. Highlight fades what one drawing did not add. A merge is
+temporary until you Save it, which puts it beside the drawings it came from; an unsaved
+merge is deleted when its tab closes. Flattened traces work the same way.
+
+## For agents: the MCP server
+
+`npm run build` also builds an MCP server at `out/mcp/server.mjs`. It works on the drawings
+folder directly, whether or not the app is running:
+
+```bash
+claude mcp add -s user excalidraw-local -- node "$PWD/out/mcp/server.mjs"
+```
+
+Its tools: `list_folders`, `get_schema`, `set_schema`, `remove_schema`, `create_folder`,
+`search_drawings` (by name and type, optionally ranking the things most drawings share),
+`list_drawings`, `describe_drawing` and `open_drawing`. Set `EXCALIDRAW_ROOT` to point it at
+another folder.
 
 ## Links to drawings
 

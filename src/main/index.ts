@@ -9,7 +9,7 @@ import { registerModelIpc } from './models'
 import { registerLiveIpc } from './live'
 import { registerServicesIpc } from './services'
 import { LINK_SCHEME, linkTarget } from '../link'
-import { registerSchemaIpc } from './schemas'
+import { registerSchemaIpc } from './schemaIpc'
 import { registerRegenerateIpc } from './regenerate'
 import { SCHEMA_FILE } from '../schema'
 

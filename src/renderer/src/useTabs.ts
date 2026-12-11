@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isMerged } from '../../shared'
 
 const TABS_KEY = 'openTabs'
 
@@ -7,7 +8,8 @@ const under = (path: string, prefix: string): boolean => path === prefix || path
 function load(): string[] {
   try {
     const saved = JSON.parse(localStorage.getItem(TABS_KEY) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((p) => typeof p === 'string') : []
+    // Merges are deleted on every launch, so their tabs are not brought back.
+    return Array.isArray(saved) ? saved.filter((p) => typeof p === 'string' && !isMerged(p)) : []
   } catch {
     return []
   }
