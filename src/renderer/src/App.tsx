@@ -22,6 +22,9 @@ import { merge } from './inputs'
 import { useDrawingView } from './useDrawingView'
 import { Inspector } from './Inspector'
 import { CodeLinks } from './CodeLinks'
+import { EditorTabs } from './EditorTabs'
+import { useTabs } from './useTabs'
+import { Resizer } from './Resizer'
 import { focusEnds, trace, undim } from './trace'
 import type { Direction, Ends } from './trace'
 import { DrawingTools } from './DrawingTools'
@@ -148,6 +151,7 @@ export function App({ pane }: { pane?: string } = {}) {
   const theme = useSystemTheme()
   const editor = useRef<ExcalidrawImperativeAPI | null>(null)
   const { slide, start: startPresenting, command: slideCommand } = usePresentation(editor)
+  const tabs = useTabs(!pane, doc?.path ?? null)
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((open) => {
@@ -244,6 +248,16 @@ export function App({ pane }: { pane?: string } = {}) {
   }, [])
 
   const refresh = useCallback(() => api.tree().then(setTree).catch(fail), [fail])
+  // Tabs of files that left the drawings folder (deleted, or moved by something else) close.
+  const treeLoaded = useRef(false)
+  useEffect(() => {
+    const files = new Set<string>()
+    const walk = (nodes: TreeNode[]): void => nodes.forEach((n) => (n.type === 'file' ? files.add(n.path) : walk(n.children ?? [])))
+    walk(tree)
+    if (!treeLoaded.current && !files.size) return
+    treeLoaded.current = true
+    tabs.drop((p) => !files.has(p) && !p.startsWith('.'))
+  }, [tree, tabs.drop])
 
   const flush = useCallback(
     (sync = false): Promise<void> | void => {
@@ -582,6 +596,18 @@ export function App({ pane }: { pane?: string } = {}) {
     setDoc((d) => d && { ...d, path })
   }, [])
 
+  /** Close tabs, showing another (or nothing) when the open drawing is among them. */
+  const closeTabs = useCallback(
+    (paths: string[], keep?: string) => {
+      const next = tabs.close(paths, keep)
+      if (next === null) {
+        void flush()
+        close()
+      } else if (next) void open(next)
+    },
+    [tabs.close, flush, close, open]
+  )
+
   const run = useCallback(
     async (action: () => Promise<void>) => {
       setError(null)
@@ -624,6 +650,7 @@ export function App({ pane }: { pane?: string } = {}) {
         await flush()
         const renamed = await api.rename(path, name)
         repoint(path, renamed)
+        tabs.repoint(path, renamed)
         splitRef.current?.repoint(path, renamed)
       }),
     move: (path: string, folder: string) =>
@@ -632,6 +659,7 @@ export function App({ pane }: { pane?: string } = {}) {
         await flush()
         const moved = await api.move(path, folder)
         repoint(path, moved)
+        tabs.repoint(path, moved)
         splitRef.current?.repoint(path, moved)
       }),
     trash: (node: TreeNode) =>
@@ -640,6 +668,7 @@ export function App({ pane }: { pane?: string } = {}) {
         const current = pathRef.current
         if (current && (current === node.path || current.startsWith(node.path + '/'))) close()
         await api.trash(node.path)
+        tabs.drop((p) => tabs.under(p, node.path))
       }),
     reveal: (path: string) => void api.reveal(path).catch(fail),
     startRename: setRenaming,
@@ -754,18 +783,29 @@ export function App({ pane }: { pane?: string } = {}) {
       {sidebarOpen && !pane && (
         <Sidebar tree={tree} marks={marks} current={doc?.path ?? null} second={splitControl.sidePath} renaming={renaming} error={error} actions={actions} onCollapse={toggleSidebar} />
       )}
+      {sidebarOpen && !pane && (
+        <Resizer variable="--sidebar-width" side="left" fallback={248} min={180} max={520} />
+      )}
       <main className="canvas">
-        {pane ? null : sidebarOpen ? (
+        {pane ? null : sidebarOpen && !tabs.tabs.length ? (
           <div className="drag-strip" />
         ) : (
-          // With the sidebar gone the traffic lights need a bar of their own, or they
+          // With the sidebar gone the traffic lights need room in the tab strip, or they
           // would sit on top of Excalidraw's menu button.
-          <div className="titlebar">
-            <button className="icon-button" title="Show sidebar (⌘\)" onClick={toggleSidebar}>
-              <Icon name="sidebar" />
-            </button>
-            <span className="titlebar-name">{doc ? nameOf(doc.path) : ''}</span>
-          </div>
+          <EditorTabs
+            tabs={tabs.tabs}
+            current={doc?.path ?? null}
+            nameOf={nameOf}
+            onOpen={(path) => void open(path)}
+            onClose={closeTabs}
+            lead={
+              sidebarOpen ? undefined : (
+                <button className="icon-button editor-tabs-lead" title="Show sidebar (⌘\)" onClick={toggleSidebar}>
+                  <Icon name="sidebar" />
+                </button>
+              )
+            }
+          />
         )}
         {pane ? editorArea : splitArea}
         {slide && (
@@ -785,6 +825,7 @@ export function App({ pane }: { pane?: string } = {}) {
           </div>
         )}
       </main>
+      {panel && !pane && <Resizer variable="--panel-width" side="right" fallback={360} min={280} max={720} />}
       {/* Kept mounted while collapsed, so a conversation or a reply in progress survives. */}
       <aside className="right-panel" hidden={!panel || Boolean(pane)}>
         <header className="panel-header">

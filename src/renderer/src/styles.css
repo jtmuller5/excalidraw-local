@@ -43,7 +43,7 @@ body {
 .sidebar {
   display: flex;
   flex-direction: column;
-  flex: 0 0 248px;
+  flex: 0 0 var(--sidebar-width, 248px);
   min-width: 0;
   border-right: 1px solid var(--border);
   user-select: none;
@@ -200,22 +200,6 @@ body {
   position: relative;
   flex: 1;
   min-height: 0;
-}
-
-/* Shown only while the sidebar is hidden. Clears the traffic lights (about 76px). */
-.titlebar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 38px;
-  padding-left: 80px;
-  border-bottom: 1px solid var(--border);
-  user-select: none;
-  -webkit-app-region: drag;
-}
-
-.titlebar-name {
-  color: var(--muted);
 }
 
 /* Invisible window drag handle over the top edge of the canvas. It sits above
@@ -668,7 +652,7 @@ body {
 /* The right-hand panel, mirroring the sidebar: Properties of the selection, and Chat. */
 .right-panel {
   display: flex;
-  flex: 0 0 360px;
+  flex: 0 0 var(--panel-width, 360px);
   flex-direction: column;
   min-width: 0;
   border-left: 1px solid var(--border);
@@ -1470,4 +1454,98 @@ body {
 .plain-button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* Open drawings along the top of the canvas. The strip is also the window's drag handle. */
+.editor-tabs {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 44px;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+.editor-tabs-lead {
+  align-self: center;
+  margin-left: 80px;
+  -webkit-app-region: no-drag;
+}
+
+.editor-tab-list {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.editor-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 200px;
+  padding: 0 4px 0 12px;
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+
+.editor-tab:hover {
+  background: var(--hover);
+}
+
+.editor-tab.selected {
+  background: var(--selected);
+  color: var(--fg);
+}
+
+.editor-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-tab-close {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.editor-tab:hover .editor-tab-close,
+.editor-tab.selected .editor-tab-close {
+  opacity: 1;
+}
+
+.editor-tab-close:hover {
+  background: var(--border);
+}
+
+/* Drag handles on the inner edges of the sidebar and the right panel. */
+.resizer {
+  position: relative;
+  z-index: 30;
+  flex: 0 0 0;
+  width: 0;
+}
+
+.resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+  cursor: col-resize;
+}
+
+.resizer:hover::after,
+.resizer.dragging::after {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
