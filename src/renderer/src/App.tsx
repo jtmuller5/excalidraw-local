@@ -25,6 +25,9 @@ import { CodeLinks } from './CodeLinks'
 import { EditorTabs } from './EditorTabs'
 import { useTabs } from './useTabs'
 import { Resizer } from './Resizer'
+import { SchemaDialog } from './SchemaDialog'
+import type { FolderSchema, Schema } from '../../schema'
+import { SCHEMA_FILE } from '../../schema'
 import { focusEnds, trace, undim } from './trace'
 import type { Direction, Ends } from './trace'
 import { DrawingTools } from './DrawingTools'
@@ -152,6 +155,18 @@ export function App({ pane }: { pane?: string } = {}) {
   const editor = useRef<ExcalidrawImperativeAPI | null>(null)
   const { slide, start: startPresenting, command: slideCommand } = usePresentation(editor)
   const tabs = useTabs(!pane, doc?.path ?? null)
+  // The schema that applies to the open drawing, and the schema being edited, if any.
+  const [schema, setSchema] = useState<FolderSchema | null>(null)
+  const [schemaEdit, setSchemaEdit] = useState<{ folder: string; initial: Schema | null; inherited: FolderSchema | null } | null>(null)
+  const docPath = doc?.path ?? null
+  const loadSchema = useCallback(() => {
+    if (!docPath) return setSchema(null)
+    api.getSchema(docPath).then(setSchema, () => setSchema(null))
+  }, [docPath])
+  useEffect(loadSchema, [loadSchema])
+  // The file watcher's callback is made once, so it reaches the current loader through a ref.
+  const schemaChanged = useRef(loadSchema)
+  schemaChanged.current = loadSchema
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((open) => {
@@ -218,6 +233,9 @@ export function App({ pane }: { pane?: string } = {}) {
   const hidden = view.hidden
   // The editor's selection and zoom, for the inspector.
   const [picked, setPicked] = useState<{ ids: string[]; zoom: number }>({ ids: [], zoom: 1 })
+  // Elements to select once a drawing opened from a search has loaded.
+  const revealAfterOpen = useRef<{ path: string; ids: string[] } | null>(null)
+  const revealRef = useRef<(ids: string[]) => void>(() => undefined)
   // What the trace on screen shows, or null when nothing is traced.
   const [traced, setTraced] = useState<string | null>(null)
   const pending = useRef<Scene | null>(null)
@@ -357,6 +375,7 @@ export function App({ pane }: { pane?: string } = {}) {
     async (paths: string[]) => {
       refresh()
       if (paths.some((p) => p.endsWith('.excalidraw'))) refreshTemplates()
+      if (paths.some((p) => p.endsWith(SCHEMA_FILE))) schemaChanged.current()
       const path = pathRef.current
       if (!path) return
       // A page also reloads when a file beside it changes: its stylesheet, script or images.
@@ -446,6 +465,11 @@ export function App({ pane }: { pane?: string } = {}) {
       // The first change after opening is Excalidraw echoing the loaded file: use
       // it as the baseline so that just opening a drawing does not rewrite it.
       if (lastSaved.current === null) {
+        const wanted = revealAfterOpen.current
+        if (wanted && wanted.path === pathRef.current) {
+          revealAfterOpen.current = null
+          requestAnimationFrame(() => revealRef.current(wanted.ids))
+        }
         nestVersions.current = new Map(scene[0].map((el) => [el.id, el.version]))
         lastSaved.current = serialize(scene, hidden.current, meta.current)
         setSaves((n) => n + 1)
@@ -577,6 +601,8 @@ export function App({ pane }: { pane?: string } = {}) {
     )
   }
 
+  revealRef.current = reveal
+
   /** Templates get their own icon in the sidebar, and diagrams behind their template a dot. */
   const marks: Record<string, 'template' | 'stale'> = {}
   for (const t of templates?.templates ?? []) marks[t.path] = 'template'
@@ -672,6 +698,18 @@ export function App({ pane }: { pane?: string } = {}) {
       }),
     reveal: (path: string) => void api.reveal(path).catch(fail),
     startRename: setRenaming,
+    openAt: (path: string, ids: string[]) => {
+      if (path === pathRef.current) return reveal(ids)
+      revealAfterOpen.current = { path, ids }
+      void open(path)
+    },
+    editSchema: (folder: string) =>
+      run(async () => {
+        const nearest = await api.getSchema(folder, true)
+        const own = nearest?.folder === folder ? nearest.schema : null
+        const inherited = own ? (folder ? await api.getSchema(parentOf(folder), true) : null) : nearest
+        setSchemaEdit({ folder, initial: own, inherited })
+      }),
     openSettings: () => setSettingsOpen('kinds')
   }
 
@@ -901,7 +939,7 @@ export function App({ pane }: { pane?: string } = {}) {
             />
           )}
           {doc && !doc.page && onScreen(picked.ids).length > 0 ? (
-            <Inspector ids={onScreen(picked.ids)} zoom={picked.zoom} layers={view.layers} all={view.all} replace={view.replace} />
+            <Inspector ids={onScreen(picked.ids)} zoom={picked.zoom} layers={view.layers} types={schema?.schema.types ?? []} all={view.all} replace={view.replace} />
           ) : (
             <p className="hint panel-hint">
               {doc?.page ? 'Pages have no properties here.' : 'Select something on the canvas to set its layer, when it appears, or the code it stands for.'}
@@ -912,6 +950,21 @@ export function App({ pane }: { pane?: string } = {}) {
           <ChatPanel fileKey={doc?.path ?? null} context={chatContext} onEdit={applyEdit} onOpenSettings={() => setSettingsOpen('models')} />
         </div>
       </aside>
+      {schemaEdit && (
+        <SchemaDialog
+          folder={schemaEdit.folder}
+          initial={schemaEdit.initial}
+          inherited={schemaEdit.inherited}
+          onClose={() => setSchemaEdit(null)}
+          onSave={(next) =>
+            run(async () => {
+              setSchemaEdit(null)
+              await api.setSchema(schemaEdit.folder, next)
+              loadSchema()
+            })
+          }
+        />
+      )}
       {settingsOpen && <SettingsDialog initialTab={settingsOpen} onClose={() => setSettingsOpen(null)} />}
     </div>
   )

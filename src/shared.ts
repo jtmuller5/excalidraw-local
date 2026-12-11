@@ -1,10 +1,18 @@
+import type { FolderSchema, Schema } from './schema'
+
 export type TreeNode = {
   type: 'folder' | 'file'
   name: string
   /** Path relative to the drawings root, with forward slashes. '' is the root. */
   path: string
   children?: TreeNode[]
+  /** A folder with a schema of its own. */
+  schema?: true
 }
+
+/** A search over the things drawings are tagged with. */
+export type SearchQuery = { text?: string; type?: string; exact?: boolean; folder?: string }
+export type SearchHit = { path: string; matches: { id: string; type: string; name?: string }[] }
 
 /** A drawing's template data: published snapshots of the whole drawing. */
 export type TemplateVersion = { version: number; date: string; note: string; elements: Record<string, unknown>[] }
@@ -72,6 +80,13 @@ export type Api = {
   takeOpenRequest(): Promise<string | null>
   /** The drawings folder's absolute path. */
   root(): Promise<string>
+  /** The schema that applies to a drawing or folder, and the folder it is defined in. */
+  getSchema(path: string, isFolder?: boolean): Promise<FolderSchema | null>
+  /** Write a folder's own schema, or with null remove it. */
+  setSchema(folder: string, schema: Schema | null): Promise<void>
+  searchDrawings(query: SearchQuery): Promise<SearchHit[]>
+  /** Every folder schema in the drawings folder. */
+  listSchemas(): Promise<FolderSchema[]>
   /** Called when the app is asked to open a drawing, from Finder or `open -a`. */
   onOpenRequest(listener: (path: string) => void): () => void
   /** Called when Settings… is chosen from the app menu. */

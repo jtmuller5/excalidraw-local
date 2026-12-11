@@ -884,6 +884,7 @@ body {
 }
 
 .inspector input,
+.inspector select,
 .inspector textarea {
   width: 100%;
   min-width: 0;
@@ -898,6 +899,7 @@ body {
 }
 
 .inspector input:focus,
+.inspector select:focus,
 .inspector textarea:focus {
   border-color: var(--accent);
 }
@@ -1548,4 +1550,140 @@ body {
 .resizer:hover::after,
 .resizer.dragging::after {
   background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.primary-button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A folder's schema. */
+.dialog.schema-dialog {
+  width: min(680px, 94vw);
+  height: auto;
+  max-height: 90vh;
+}
+
+.schema-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  margin-bottom: 10px;
+  overflow-y: auto;
+}
+
+.schema-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.schema-row input[type='color'] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+}
+
+.schema-row .schema-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.schema-id {
+  min-width: 90px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.schema-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.schema-side input {
+  width: auto;
+}
+
+.schema-actions {
+  align-items: center;
+  gap: 8px;
+}
+
+.schema-mark {
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 15px;
+}
+
+/* Search over tagged things, above the file tree. */
+.type-search {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px 6px;
+}
+
+.type-search input,
+.type-search select {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: Canvas;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+.type-search input {
+  flex: 1;
+}
+
+.type-search select {
+  max-width: 96px;
+}
+
+.hit-folder {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hit-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.row.hit-match {
+  padding-left: 34px;
+}
+
+.hit-type {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10px;
 }

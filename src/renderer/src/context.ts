@@ -26,6 +26,7 @@ const round = (n: number): number => Math.round(n)
 function tags(el: ExcalidrawElement): string {
   const data = el.customData?.data as { type?: string; fields?: string; source?: string } | undefined
   return [
+    typeof el.customData?.schemaType === 'string' ? ` [type ${el.customData.schemaType}${typeof el.customData.schemaName === 'string' ? ` ${el.customData.schemaName}` : ''}]` : '',
     typeof el.customData?.layer === 'string' ? ` [layer ${el.customData.layer}]` : '',
     typeof el.customData?.minZoom === 'number' ? ` [shown from ${Math.round(el.customData.minZoom * 100)}% zoom]` : '',
     data?.type ? (el.type === 'arrow' ? ` carries ${data.type}` : ` is ${data.type}`) : '',

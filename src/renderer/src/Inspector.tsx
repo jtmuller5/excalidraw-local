@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { linkedUnder, openSource, sourceOf } from './codeLink'
+import type { SchemaType } from '../../schema'
 
 /** What a shape stands for or an arrow carries, and where it is defined. */
 export type ArrowData = { type?: string; fields?: string; source?: string }
@@ -9,6 +10,8 @@ type Props = {
   ids: string[]
   zoom: number
   layers: string[]
+  /** The types of the schema that applies to the drawing, if any. */
+  types: SchemaType[]
   all(): ExcalidrawElement[]
   replace(elements: readonly ExcalidrawElement[]): void
 }
@@ -29,7 +32,7 @@ function common<T>(values: T[]): T | 'mixed' | undefined {
  * which layer they are on, from what zoom they appear, and for a single element, what it
  * stands for and where that is defined (plus, for an arrow, the fields it carries). Every change is one undo step and is saved with the drawing.
  */
-export function Inspector({ ids, zoom, layers, all, replace }: Props) {
+export function Inspector({ ids, zoom, layers, types, all, replace }: Props) {
   const elements = all()
   const selected = elements.filter((el) => ids.includes(el.id) && !el.isDeleted)
   // A label is edited through its shape, so a selected shape-with-label counts once.
@@ -41,6 +44,9 @@ export function Inspector({ ids, zoom, layers, all, replace }: Props) {
 
   const layer = common(targets.map((el) => (el.customData?.layer as string | undefined) ?? ''))
   const minZoom = common(targets.map((el) => el.customData?.minZoom as number | undefined))
+  const schemaType = common(targets.map((el) => (el.customData?.schemaType as string | undefined) ?? ''))
+  const savedName = (single?.customData?.schemaName as string | undefined) ?? ''
+  const [nameDraft, setNameDraft] = useState('')
   const savedData = (single?.customData?.data ?? {}) as ArrowData
 
   const [layerDraft, setLayerDraft] = useState('')
@@ -48,6 +54,7 @@ export function Inspector({ ids, zoom, layers, all, replace }: Props) {
   const key = targets.map((el) => el.id).join()
   useEffect(() => {
     setLayerDraft(layer === 'mixed' ? '' : (layer ?? ''))
+    setNameDraft(savedName)
     setData(savedData)
     // Reset the drafts only when the selection itself changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +90,38 @@ export function Inspector({ ids, zoom, layers, all, replace }: Props) {
     // Keys typed here are for these fields, not Excalidraw's tool shortcuts.
     <div className="inspector" onKeyDown={(e) => e.stopPropagation()}>
       <header>{targets.length === 1 ? (arrow ? 'Arrow' : targets[0].type[0].toUpperCase() + targets[0].type.slice(1)) : `${targets.length} elements`}</header>
+
+      {(types.length > 0 || (schemaType && schemaType !== 'mixed')) && (
+        <label className="field">
+          <span>Type</span>
+          <select
+            value={schemaType === 'mixed' ? '\u0000' : (schemaType ?? '')}
+            onChange={(e) => tag({ schemaType: e.target.value || undefined }, false)}
+          >
+            {schemaType === 'mixed' && <option value={'\u0000'}>Mixed</option>}
+            <option value="">None</option>
+            {types.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+            {schemaType && schemaType !== 'mixed' && !types.some((t) => t.id === schemaType) && <option value={schemaType}>{schemaType} (not in the schema)</option>}
+          </select>
+        </label>
+      )}
+      {single && single.type !== 'arrow' && (schemaType || nameDraft) && (
+        <label className="field">
+          <span>Name</span>
+          <input
+            className="mono"
+            value={nameDraft}
+            placeholder="The class, flag or thing it is, for search"
+            onChange={(e) => setNameDraft(e.target.value)}
+            onBlur={() => nameDraft.trim() !== savedName && tag({ schemaName: nameDraft.trim() || undefined }, false)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), undefined)}
+          />
+        </label>
+      )}
 
       <label className="field">
         <span>Layer</span>

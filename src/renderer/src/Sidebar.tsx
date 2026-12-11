@@ -5,6 +5,8 @@ import { FILE_DRAG_TYPE } from './split'
 import { ContextMenu } from './ContextMenu'
 import type { MenuState } from './ContextMenu'
 import { drawingLink } from '../../link'
+import { TypeSearch } from './TypeSearch'
+import type { SearchHit } from '../../shared'
 
 type Actions = {
   open(path: string): void
@@ -17,6 +19,10 @@ type Actions = {
   reveal(path: string): void
   startRename(path: string | null): void
   openSettings(): void
+  /** Edit a folder's schema ('' for the one every drawing uses unless its folder has one). */
+  editSchema(folder: string): void
+  /** Open a drawing and select these elements in it. */
+  openAt(path: string, ids: string[]): void
 }
 
 type Props = {
@@ -101,6 +107,8 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]')))
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuState>(null)
+  const [hits, setHits] = useState<SearchHit[] | null>(null)
+  const [openHit, setOpenHit] = useState<string | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
 
   const copy = (text: string): void => void navigator.clipboard.writeText(text)
@@ -117,6 +125,7 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
         { label: 'Copy Path', run: () => void window.api.root().then((root) => copy(`${root}/${node.path}`)) },
         ...(node.type === 'file' ? [{ label: 'Copy Link', run: () => copy(drawingLink(node.path)) }] : []),
         'separator',
+        ...(node.type === 'folder' ? [{ label: node.schema ? 'Edit Schema…' : 'Add Schema…', run: () => actions.editSchema(node.path) }] : []),
         { label: 'Rename', run: () => actions.startRename(node.path) },
         { label: 'Move to Trash', run: () => actions.trash(node) },
         'separator',
@@ -215,6 +224,7 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
             <>
               <span className="name">{node.name}</span>
               {marks[node.path] === 'stale' && <span className="stale-dot" title="Its template has a newer version" />}
+              {node.schema && <span className="schema-mark" title="Has a schema">schema</span>}
             </>
           )}
           <span className="row-actions">
@@ -260,9 +270,58 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
         <IconButton icon="reveal" title="Show in Finder" onClick={() => actions.reveal(current ?? '')} />
         <IconButton icon="settings" title="Settings" onClick={actions.openSettings} />
       </header>
-      <div className={`tree ${dropTarget === '' ? 'drop' : ''}`} {...dropInto('')}>
+      <TypeSearch onResults={setHits} />
+      {hits ? (
+        <div className="tree search-results">
+          {hits.length ? (
+            hits.map((hit) => {
+              const name = hit.path.slice(hit.path.lastIndexOf('/') + 1).replace(/\.excalidraw$/, '')
+              const folder = hit.path.includes('/') ? hit.path.slice(0, hit.path.lastIndexOf('/')) : ''
+              const shown = openHit === hit.path
+              return (
+                <div key={hit.path}>
+                  <div
+                    className={hit.path === current ? 'row selected' : 'row'}
+                    title={hit.path}
+                    onClick={() => {
+                      setOpenHit(shown ? null : hit.path)
+                      actions.openAt(hit.path, hit.matches.map((m) => m.id))
+                    }}
+                  >
+                    <span className={`chevron ${shown ? 'open' : ''}`}>
+                      <Icon name="chevron" />
+                    </span>
+                    <Icon name="file" />
+                    <span className="name">{name}</span>
+                    {folder && <span className="hit-folder">{folder}</span>}
+                    <span className="hit-count">{hit.matches.length}</span>
+                  </div>
+                  {shown &&
+                    hit.matches.map((m) => (
+                      <div key={m.id} className="row hit-match" onClick={() => actions.openAt(hit.path, [m.id])}>
+                        <span className="hit-type">{m.type}</span>
+                        <span className="name mono">{m.name ?? '(no name)'}</span>
+                      </div>
+                    ))}
+                </div>
+              )
+            })
+          ) : (
+            <p className="hint">Nothing tagged matches.</p>
+          )}
+        </div>
+      ) : (
+      <div
+        className={`tree ${dropTarget === '' ? 'drop' : ''}`}
+        {...dropInto('')}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setMenu({ x: e.clientX, y: e.clientY, items: [{ label: 'Schema for All Drawings…', run: () => actions.editSchema('') }] })
+        }}
+      >
         {tree.length ? tree.map((node) => renderNode(node, 0)) : <p className="hint">Nothing here yet. Create a drawing or a folder above.</p>}
       </div>
+      )}
       {error && <footer className="error">{error}</footer>}
       <ContextMenu menu={menu} onClose={closeMenu} />
     </aside>

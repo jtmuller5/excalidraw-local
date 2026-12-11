@@ -8,6 +8,8 @@ import { registerModelIpc } from './models'
 import { registerLiveIpc } from './live'
 import { registerServicesIpc } from './services'
 import { LINK_SCHEME, linkTarget } from '../link'
+import { registerSchemaIpc } from './schemas'
+import { SCHEMA_FILE } from '../schema'
 
 // Drawings are plain .excalidraw files in real folders, so Finder, Spotlight and git
 // all work on them, and excalidraw.com can open them too.
@@ -66,7 +68,8 @@ async function readTree(dir: string): Promise<TreeNode[]> {
     if (e.name.startsWith('.')) continue
     const p = join(dir, e.name)
     if (e.isDirectory()) {
-      nodes.push({ type: 'folder', name: e.name, path: rel(p), children: await readTree(p) })
+      const schema = existsSync(join(p, SCHEMA_FILE))
+      nodes.push({ type: 'folder', name: e.name, path: rel(p), children: await readTree(p), ...(schema ? { schema: true as const } : {}) })
     } else if (fileExt(e.name)) {
       nodes.push({ type: 'file', name: e.name.slice(0, -fileExt(e.name).length), path: rel(p) })
     }
@@ -201,7 +204,8 @@ function watchRoot(): void {
   const changed = new Set<string>()
   let timer: NodeJS.Timeout | undefined
   const watcher = watch(ROOT, { recursive: true }, (_event, filename) => {
-    if (!filename || basename(filename).startsWith('.')) return
+    // Hidden files are ignored, except schemas: a changed schema redraws what uses it.
+    if (!filename || (basename(filename).startsWith('.') && basename(filename) !== SCHEMA_FILE)) return
     changed.add(filename.split(sep).join('/'))
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -407,6 +411,7 @@ app.whenReady().then(() => {
   registerModelIpc()
   registerLiveIpc()
   registerServicesIpc()
+  registerSchemaIpc(ROOT, abs)
   buildMenu()
   servePages()
   // Other platforms, and tests, pass the file as a command-line argument.
