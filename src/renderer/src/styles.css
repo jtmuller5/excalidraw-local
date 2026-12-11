@@ -97,6 +97,11 @@ body {
   cursor: default;
 }
 
+/* Pinned folder rows need a fill, or the rows scrolling under them show through. */
+.row.folder {
+  background: var(--bg);
+}
+
 .row:hover {
   background: var(--hover);
 }

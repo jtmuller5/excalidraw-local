@@ -70,6 +70,8 @@ export type Api = {
   onSlideState(listener: (state: SlideState | null) => void): () => void
   /** A drawing the app was asked to open before this window existed, if any. Clears it. */
   takeOpenRequest(): Promise<string | null>
+  /** The drawings folder's absolute path. */
+  root(): Promise<string>
   /** Called when the app is asked to open a drawing, from Finder or `open -a`. */
   onOpenRequest(listener: (path: string) => void): () => void
   /** Called when Settings… is chosen from the app menu. */

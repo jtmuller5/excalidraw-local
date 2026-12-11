@@ -185,6 +185,7 @@ function registerIpc(): void {
     shell.showItemInFolder(p)
   })
 
+  ipcMain.handle('root', () => ROOT)
   ipcMain.handle('takeOpenRequest', () => {
     const path = openRequest
     openRequest = null

@@ -69,6 +69,7 @@ const api: Api = {
   },
   capture: call('chat:capture'),
   takeOpenRequest: call('takeOpenRequest'),
+  root: call('root'),
   onOpenRequest: listen('openRequest'),
   onOpenSettings: listen('openSettings'),
   reveal: call('reveal'),

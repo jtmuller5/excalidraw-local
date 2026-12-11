@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DragEvent, MouseEvent, ReactNode } from 'react'
 import type { TreeNode } from '../../shared'
 import { FILE_DRAG_TYPE } from './split'
@@ -32,6 +32,8 @@ type Props = {
   onCollapse(): void
 }
 
+// Matches `.row` height in styles.css.
+const ROW_HEIGHT = 26
 const COLLAPSED_KEY = 'collapsedFolders'
 
 const ICONS = {
@@ -112,6 +114,7 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
       y: e.clientY,
       items: [
         { label: 'Copy Name', run: () => copy(node.name) },
+        { label: 'Copy Path', run: () => void window.api.root().then((root) => copy(`${root}/${node.path}`)) },
         ...(node.type === 'file' ? [{ label: 'Copy Link', run: () => copy(drawingLink(node.path)) }] : []),
         'separator',
         { label: 'Rename', run: () => actions.startRename(node.path) },
@@ -124,7 +127,21 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
 
   useEffect(() => localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed])), [collapsed])
 
-  // Opening a drawing from outside (an agent, Finder) reveals it in the tree.
+  // Opening a drawing from outside (an agent, Finder) reveals it in the tree, and scrolls
+  // to it once its row exists (its folders may only just have opened).
+  const scrollTo = useRef<string | null>(null)
+  useEffect(() => {
+    scrollTo.current = current
+  }, [current])
+  useEffect(() => {
+    const path = scrollTo.current
+    if (!path) return
+    const row = document.querySelector(`.sidebar .row[data-path="${CSS.escape(path)}"]`)
+    if (!row) return
+    scrollTo.current = null
+    row.scrollIntoView({ block: 'nearest' })
+  })
+
   useEffect(() => {
     if (!current) return
     const parts = current.split('/').slice(0, -1)
@@ -167,12 +184,19 @@ export function Sidebar({ tree, marks, current, second, renaming, error, actions
   const renderNode = (node: TreeNode, depth: number): ReactNode => {
     const isFolder = node.type === 'folder'
     const open = isFolder && !collapsed.has(node.path)
-    const className = ['row', node.path === current && 'selected', node.path === second && 'selected second', dropTarget === node.path && 'drop'].filter(Boolean).join(' ')
+    const className = ['row', isFolder && 'folder', node.path === current && 'selected', node.path === second && 'selected second', dropTarget === node.path && 'drop'].filter(Boolean).join(' ')
     return (
       <div key={node.path} {...(isFolder ? dropInto(node.path) : {})}>
         <div
           className={className}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          data-path={node.path}
+          // Folders stay pinned below their parents while their contents scroll past, and
+          // a file scrolled into view stops below every pinned folder above it.
+          style={{
+            paddingLeft: 8 + depth * 14,
+            ...(isFolder ? { position: 'sticky', top: depth * ROW_HEIGHT, zIndex: 20 - depth } : {}),
+            scrollMarginTop: depth * ROW_HEIGHT
+          }}
           draggable={renaming !== node.path}
           onDragStart={(e) => {
             e.dataTransfer.setData('text/plain', node.path)
