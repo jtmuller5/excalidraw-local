@@ -73,11 +73,26 @@ export function isShown(el: ExcalidrawElement, view: View): boolean {
   return !(typeof minZoom === 'number' && view.zoom !== null && view.zoom < minZoom - 0.001)
 }
 
-/** Split a drawing into what the view shows and what it holds back. */
+type Bound = { startBinding?: { elementId: string } | null; endBinding?: { elementId: string } | null; containerId?: string | null }
+
+/**
+ * Split a drawing into what the view shows and what it holds back. An arrow into a held-back
+ * shape is held back with it (with its label): left on screen, Excalidraw would unbind it.
+ */
 export function split(elements: Elements, view: View): { shown: ExcalidrawElement[]; hidden: ExcalidrawElement[] } {
+  const away = new Set(elements.filter((el) => !isShown(el, view)).map((el) => el.id))
+  const ends = (el: ExcalidrawElement): string[] => {
+    const b = el as ExcalidrawElement & Bound
+    return [b.startBinding?.elementId, b.endBinding?.elementId].filter((id): id is string => !!id)
+  }
+  for (const el of elements) if (el.type === 'arrow' && ends(el).some((id) => away.has(id))) away.add(el.id)
+  for (const el of elements) {
+    const container = (el as ExcalidrawElement & Bound).containerId
+    if (el.type === 'text' && container && away.has(container)) away.add(el.id)
+  }
   const shown: ExcalidrawElement[] = []
   const hidden: ExcalidrawElement[] = []
-  for (const el of elements) (isShown(el, view) ? shown : hidden).push(el)
+  for (const el of elements) (away.has(el.id) ? hidden : shown).push(el)
   return { shown, hidden }
 }
 

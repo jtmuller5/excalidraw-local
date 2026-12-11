@@ -18,9 +18,13 @@ export function useDrawingView(editor: RefObject<ExcalidrawImperativeAPI | null>
   const [selection, setSelection] = useState<Selection>({})
   const [hiddenLayers, setHiddenLayers] = useState<string[]>([])
   const view = useRef<View>({ selection: {}, hiddenLayers: [], zoom: null })
+  // While a trace is on every layer shows, so switched-off layers leave no gaps in it. The
+  // layer switches keep their state and apply again when the trace ends.
+  const revealing = useRef(false)
+  const shownBy = (v: View): View => (revealing.current ? { ...v, hiddenLayers: [] } : v)
 
   const remember = (elements: readonly ExcalidrawElement[], next: View): ExcalidrawElement[] => {
-    const { shown, hidden: held } = split(elements, next)
+    const { shown, hidden: held } = split(elements, shownBy(next))
     hidden.current = held
     view.current = next
     setInputs(inputsOf(elements))
@@ -33,6 +37,7 @@ export function useDrawingView(editor: RefObject<ExcalidrawImperativeAPI | null>
   /** A freshly opened drawing. Returns the elements to hand the editor. */
   const open = useCallback((path: string, raw: readonly ExcalidrawElement[], zoom: number | null): ExcalidrawElement[] => {
     const elements = tagLabels(raw)
+    revealing.current = false
     return remember(elements, { selection: loadSelection(path, inputsOf(elements)), hiddenLayers: loadHiddenLayers(path), zoom })
   }, [])
 
@@ -97,7 +102,7 @@ export function useDrawingView(editor: RefObject<ExcalidrawImperativeAPI | null>
       const elements = all()
       const next = { ...view.current, zoom }
       const before = new Set(hidden.current.map((el) => el.id))
-      const after = split(elements, next).hidden
+      const after = split(elements, shownBy(next)).hidden
       view.current = next
       if (after.length === before.size && after.every((el) => before.has(el.id))) return
       apply(elements, next, 'quiet')
@@ -116,5 +121,18 @@ export function useDrawingView(editor: RefObject<ExcalidrawImperativeAPI | null>
     [apply, pathRef]
   )
 
-  return { hidden, inputs, layers, selection, hiddenLayers, open, clear, all, choose, toggleLayer, zoomTo, replace }
+  /** Restyle what is on screen without an undo step: a trace fading and tinting. */
+  const restyle = useCallback((elements: readonly ExcalidrawElement[]) => apply(elements, view.current, 'quiet'), [apply])
+
+  /** Show every layer (while a trace is on), or go back to the layer switches. */
+  const revealLayers = useCallback(
+    (on: boolean) => {
+      if (revealing.current === on) return
+      revealing.current = on
+      apply(all(), view.current, 'quiet')
+    },
+    [all, apply]
+  )
+
+  return { restyle, revealLayers, hidden, inputs, layers, selection, hiddenLayers, open, clear, all, choose, toggleLayer, zoomTo, replace }
 }

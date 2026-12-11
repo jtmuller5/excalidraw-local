@@ -22,6 +22,9 @@ import { merge } from './inputs'
 import { useDrawingView } from './useDrawingView'
 import { Inspector } from './Inspector'
 import { CodeLinks } from './CodeLinks'
+import { focusEnds, trace, undim } from './trace'
+import type { Direction, Ends } from './trace'
+import { TracePanel } from './TracePanel'
 import { nest } from './nesting'
 import { loadServices } from './services'
 import { useLive } from './live/useLive'
@@ -48,7 +51,8 @@ const FIT_ZOOM_FACTOR = 0.95
 
 /** The file's contents: what is on screen plus any elements the drawing's inputs hold back. */
 const serialize = (scene: Scene, hidden: readonly ExcalidrawElement[], meta: DrawingMeta): string => {
-  const json = serializeAsJSON(merge(scene[0], hidden), scene[1], scene[2], 'local')
+  // A trace's fading is a view: the file keeps each element's own opacity and colour.
+  const json = serializeAsJSON(undim(merge(scene[0], hidden)), scene[1], scene[2], 'local')
   // A template's versions, or the template a diagram was built from, ride along at the top level.
   return meta.template || meta.basedOn ? JSON.stringify({ ...JSON.parse(json), ...meta }, null, 2) : json
 }
@@ -206,6 +210,8 @@ export function App({ pane }: { pane?: string } = {}) {
   const hidden = view.hidden
   // The editor's selection and zoom, for the inspector.
   const [picked, setPicked] = useState<{ ids: string[]; zoom: number }>({ ids: [], zoom: 1 })
+  // What the trace on screen shows, or null when nothing is traced.
+  const [traced, setTraced] = useState<string | null>(null)
   const pending = useRef<Scene | null>(null)
   const lastSaved = useRef<string | null>(null)
   // What we believe the open file holds on disk, to tell our own writes from outside edits.
@@ -294,7 +300,8 @@ export function App({ pane }: { pane?: string } = {}) {
     }
     const data = JSON.parse(raw)
     setMeta({ ...(data.template ? { template: data.template } : {}), ...(data.basedOn ? { basedOn: data.basedOn } : {}) })
-    const shown = view.open(path, data.elements ?? [], data.appState?.zoom?.value ?? 1)
+    setTraced(null)
+    const shown = view.open(path, undim(data.elements ?? []), data.appState?.zoom?.value ?? 1)
     pathRef.current = path
     lastSaved.current = null
     onDisk.current = raw
@@ -461,6 +468,22 @@ export function App({ pane }: { pane?: string } = {}) {
     requestAnimationFrame(() =>
       excalidraw?.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: FIT_ZOOM_FACTOR, animate: true })
     )
+  }
+
+  /** Fade everything a trace or focus leaves out. Every layer shows while it is on. */
+  const showTrace = (make: (elements: ExcalidrawElement[]) => { elements: ExcalidrawElement[]; count: number }, what: string): void => {
+    view.revealLayers(true)
+    const { elements, count } = make(view.all())
+    view.restyle(elements)
+    setTraced(`${what}: ${count} ${count === 1 ? 'shape' : 'shapes'}`)
+  }
+  const TRACE_NAMES: Record<Direction, string> = { up: 'Callers', down: 'Callees', both: 'Callers and callees' }
+  const traceFrom = (direction: Direction): void => showTrace((els) => trace(els, onScreen(picked.ids), direction), TRACE_NAMES[direction])
+  const focusOn = (ends: Ends): void => showTrace((els) => focusEnds(els, ends), ends === 'starters' ? 'Starters' : 'Leaves')
+  const clearTrace = (): void => {
+    view.restyle(undim(view.all()))
+    view.revealLayers(false)
+    setTraced(null)
   }
 
   /** The open file as the chat model sees it: described as text, plus a screenshot on request. */
@@ -790,6 +813,9 @@ export function App({ pane }: { pane?: string } = {}) {
                 </div>
               )}
             </section>
+          )}
+          {doc && !doc.page && (
+            <TracePanel status={traced} canTrace={onScreen(picked.ids).length > 0} onTrace={traceFrom} onFocus={focusOn} onClear={clearTrace} />
           )}
           {doc && !doc.page && (
             <TemplatePanel

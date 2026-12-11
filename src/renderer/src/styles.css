@@ -1433,3 +1433,36 @@ body {
   margin: 4px 6px;
   background: var(--border);
 }
+
+/* Trace and focus, in the Properties tab. */
+.trace-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 12px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.trace-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.trace-row > span {
+  width: 44px;
+  color: var(--muted);
+}
+
+.trace-row > b {
+  flex: 1;
+  font-weight: 500;
+}
+
+.plain-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
