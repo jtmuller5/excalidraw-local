@@ -96,6 +96,10 @@ export type Api = {
   createMerged(name: string, content: string): Promise<string>
   /** Delete a temporary drawing. Refuses anything outside the merged folder. */
   discardMerged(path: string): Promise<void>
+  /** Whether the diagram skill can regenerate code diagrams. */
+  canRegenerate(): Promise<boolean>
+  /** Rewrite a code diagram from its code, with the diagram skill's script. */
+  regenerate(path: string): Promise<void>
   /** Every folder schema in the drawings folder. */
   listSchemas(): Promise<FolderSchema[]>
   /** Called when the app is asked to open a drawing, from Finder or `open -a`. */

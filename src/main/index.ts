@@ -10,6 +10,7 @@ import { registerLiveIpc } from './live'
 import { registerServicesIpc } from './services'
 import { LINK_SCHEME, linkTarget } from '../link'
 import { registerSchemaIpc } from './schemas'
+import { registerRegenerateIpc } from './regenerate'
 import { SCHEMA_FILE } from '../schema'
 
 // Drawings are plain .excalidraw files in real folders, so Finder, Spotlight and git
@@ -428,6 +429,7 @@ app.whenReady().then(() => {
   registerLiveIpc()
   registerServicesIpc()
   registerSchemaIpc(ROOT, abs)
+  registerRegenerateIpc(abs)
   buildMenu()
   servePages()
   // Other platforms, and tests, pass the file as a command-line argument.

@@ -26,7 +26,7 @@ type Collection = 'kinds' | 'domains'
 const collectionOf = (value: unknown): Collection => (value === 'domains' ? 'domains' : 'kinds')
 const SYNC_TIMEOUT_MS = 60_000
 
-async function skillDir(): Promise<string> {
+export async function skillDir(): Promise<string> {
   try {
     return JSON.parse(await fs.readFile(SETTINGS_FILE(), 'utf8')).skillDir || DEFAULT_SKILL_DIR
   } catch {

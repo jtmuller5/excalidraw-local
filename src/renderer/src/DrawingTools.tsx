@@ -16,6 +16,8 @@ type Props = {
   canBand: boolean
   /** Open the trace as its own drawing; only while a trace is on. */
   onFlatten?(): void
+  /** Redraw from the code; only for code diagrams, when the diagram skill can. */
+  onRegenerate?(): void
   layout: Layout | null
 }
 
@@ -26,7 +28,7 @@ const keepFocus = (e: { preventDefault(): void }): void => e.preventDefault()
  * Tools for the whole drawing: trace the arrows from the selection, focus on where they start
  * or end, draw the arrows elbowed or straight, and lay the drawing out by its arrows.
  */
-export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arrowStyle, onArrowStyle, onLayout, canBand, layout, onFlatten }: Props) {
+export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arrowStyle, onArrowStyle, onLayout, canBand, layout, onFlatten, onRegenerate }: Props) {
   const button = (label: string, title: string, run: () => void, disabled = false, on = false) => (
     <button className={on ? 'plain-button on' : 'plain-button'} title={title} disabled={disabled} onMouseDown={keepFocus} onClick={run}>
       {label}
@@ -58,6 +60,12 @@ export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arro
           {canBand && button('Bands', 'One band per type in the schema, grouped by package', () => onLayout('bands'), false, layout === 'bands')}
           {button('Top down', 'One row per step along the arrows', () => onLayout('down'))}
           {button('Left to right', 'One column per step along the arrows', () => onLayout('right'))}
+        </div>
+      )}
+      {onRegenerate && (
+        <div className="trace-row">
+          <span>Code</span>
+          {button('Regenerate', 'Redraw this diagram from its code; changes made by hand are replaced', onRegenerate)}
         </div>
       )}
       {status && (

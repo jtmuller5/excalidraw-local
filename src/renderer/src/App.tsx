@@ -22,6 +22,7 @@ import { merge } from './inputs'
 import { useDrawingView } from './useDrawingView'
 import { Inspector } from './Inspector'
 import { CodeLinks } from './CodeLinks'
+import { sourceOf } from './codeLink'
 import { EditorTabs } from './EditorTabs'
 import { useTabs } from './useTabs'
 import { Resizer } from './Resizer'
@@ -248,6 +249,9 @@ export function App({ pane }: { pane?: string } = {}) {
   const [traced, setTraced] = useState<string | null>(null)
   // In a merged drawing, the source whose part is highlighted.
   const [lit, setLit] = useState<string | null>(null)
+  // Whether the diagram skill can regenerate code diagrams.
+  const [canRegenerate, setCanRegenerate] = useState(false)
+  useEffect(() => void api.canRegenerate().then(setCanRegenerate, () => undefined), [])
   const pending = useRef<Scene | null>(null)
   const lastSaved = useRef<string | null>(null)
   // What we believe the open file holds on disk, to tell our own writes from outside edits.
@@ -728,6 +732,14 @@ export function App({ pane }: { pane?: string } = {}) {
         await flush()
         await open(await createFlattened(view.all(), path, nameOf(path), schema?.schema ?? null))
       }),
+    /** Redraw a code diagram from its code. Hand edits are replaced, so it asks first. */
+    regenerate: () =>
+      run(async () => {
+        const path = pathRef.current
+        if (!path || !confirm('Regenerate this diagram from the code? Changes made by hand are replaced.')) return
+        await flush()
+        await api.regenerate(path)
+      }),
     /** Keep a merge or a flattened trace: move it beside its sources and start naming it. */
     saveMerged: () =>
       run(async () => {
@@ -998,6 +1010,7 @@ export function App({ pane }: { pane?: string } = {}) {
               arrowStyle={arrowStyleOf(view.all())}
               canBand={!!schema?.schema.types.length}
               onFlatten={traced?.startsWith('Call') ? actions.flatten : undefined}
+              onRegenerate={canRegenerate && doc && !isMerged(doc.path) && view.all().some((el) => sourceOf(el)) ? actions.regenerate : undefined}
               layout={layoutOf(view.all())}
               onArrowStyle={arrowStyle}
               onLayout={layout}

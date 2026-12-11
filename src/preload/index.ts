@@ -75,6 +75,8 @@ const api: Api = {
   searchDrawings: call('searchDrawings'),
   listSchemas: call('listSchemas'),
   createMerged: call('createMerged'),
+  canRegenerate: call('canRegenerate'),
+  regenerate: call('regenerate'),
   discardMerged: call('discardMerged'),
   onOpenRequest: listen('openRequest'),
   onOpenSettings: listen('openSettings'),
