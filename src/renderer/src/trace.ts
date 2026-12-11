@@ -32,7 +32,7 @@ const inside = (inner: El, outer: El): boolean =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
 
 /** The drawing as a graph: who contains whom, and which shapes each arrow joins. */
-function graph(elements: readonly El[]) {
+export function graph(elements: readonly El[]) {
   const shown = elements.filter(live)
   const byId = new Map(shown.map((el) => [el.id, el]))
   const containers = shown.filter((el) => CONTAINERS.has(el.type))
@@ -63,7 +63,7 @@ function graph(elements: readonly El[]) {
   return { shown, byId, parent, children, arrows, from, to }
 }
 
-type Graph = ReturnType<typeof graph>
+export type Graph = ReturnType<typeof graph>
 
 /** The smallest container holding a point. */
 function smallestAt(g: Graph, x: number, y: number): El | null {

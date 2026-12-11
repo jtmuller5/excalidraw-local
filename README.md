@@ -18,6 +18,18 @@ have an agent write it.
 - Hold ⌘/Ctrl to outline every shape that has a link. The one under the pointer is what a
   click opens.
 
+## Trace, arrows and layout
+
+The Properties tab has tools for the whole drawing:
+
+- **Trace** follows the arrows from the selection: Callers (what leads to it), Callees (where
+  it goes) or Both. Everything else fades, and the arrows turn blue coming in and red going
+  out. Every layer shows while a trace is on. Focus shows only the Starters (shapes arrows
+  only leave) or the Leaves (shapes arrows only reach). The fading is never saved.
+- **Arrows** redraws every arrow between two shapes as an elbow or a straight line.
+- **Layout** lays the drawing out by its arrows, top down or left to right. Each shape moves
+  with everything inside it. ⌘Z undoes it.
+
 ## Links to drawings
 
 `excalidraw-local://open?path=<path under ~/Excalidraw, URL-encoded>` opens that drawing,

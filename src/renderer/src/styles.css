@@ -1462,6 +1462,11 @@ body {
   font-weight: 500;
 }
 
+.plain-button.on {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
 .plain-button:disabled {
   opacity: 0.4;
   cursor: default;

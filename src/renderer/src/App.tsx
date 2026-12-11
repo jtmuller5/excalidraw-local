@@ -24,7 +24,11 @@ import { Inspector } from './Inspector'
 import { CodeLinks } from './CodeLinks'
 import { focusEnds, trace, undim } from './trace'
 import type { Direction, Ends } from './trace'
-import { TracePanel } from './TracePanel'
+import { DrawingTools } from './DrawingTools'
+import { layered } from './layout'
+import type { Direction as LayoutDirection } from './layout'
+import { arrowStyleOf, setArrowStyle } from './live/graph'
+import type { ArrowStyle } from './live/graph'
 import { nest } from './nesting'
 import { loadServices } from './services'
 import { useLive } from './live/useLive'
@@ -486,6 +490,21 @@ export function App({ pane }: { pane?: string } = {}) {
     setTraced(null)
   }
 
+  /** Redraw every arrow between two shapes elbowed or straight. One undo step. */
+  const arrowStyle = (style: ArrowStyle): void => {
+    if (traced) clearTrace()
+    view.replace(setArrowStyle(view.all(), style))
+  }
+
+  /** Lay the drawing out by its arrows, with elbow arrows, and fit it on screen. One undo step. */
+  const layout = (direction: LayoutDirection): void => {
+    if (traced) clearTrace()
+    view.replace(setArrowStyle(layered(view.all(), direction), 'elbow'))
+    requestAnimationFrame(() =>
+      editor.current?.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: FIT_ZOOM_FACTOR, animate: true })
+    )
+  }
+
   /** The open file as the chat model sees it: described as text, plus a screenshot on request. */
   const chatContext = (): ChatContext | null => {
     const path = pathRef.current
@@ -815,7 +834,16 @@ export function App({ pane }: { pane?: string } = {}) {
             </section>
           )}
           {doc && !doc.page && (
-            <TracePanel status={traced} canTrace={onScreen(picked.ids).length > 0} onTrace={traceFrom} onFocus={focusOn} onClear={clearTrace} />
+            <DrawingTools
+              status={traced}
+              canTrace={onScreen(picked.ids).length > 0}
+              onTrace={traceFrom}
+              onFocus={focusOn}
+              onClear={clearTrace}
+              arrowStyle={arrowStyleOf(view.all())}
+              onArrowStyle={arrowStyle}
+              onLayout={layout}
+            />
           )}
           {doc && !doc.page && (
             <TemplatePanel

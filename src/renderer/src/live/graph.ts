@@ -774,3 +774,53 @@ function labelSpot(points: Point[]): Point {
   }
   return best
 }
+
+export type ArrowStyle = 'elbow' | 'straight'
+
+const joined = (els: El[]): { arrow: El; a: El; b: El }[] => {
+  const byId = new Map(els.filter(live).map((el) => [el.id, el]))
+  const out: { arrow: El; a: El; b: El }[] = []
+  for (const arrow of els) {
+    if (!live(arrow) || arrow.type !== 'arrow' || !arrow.startBinding || !arrow.endBinding) continue
+    const a = byId.get(arrow.startBinding.elementId)
+    const b = byId.get(arrow.endBinding.elementId)
+    if (a && b && a.type !== 'arrow' && b.type !== 'arrow') out.push({ arrow, a, b })
+  }
+  return out
+}
+
+/** How the drawing's arrows between two shapes are drawn: all elbowed, all straight, mixed, or none. */
+export function arrowStyleOf(all: readonly ExcalidrawElement[]): ArrowStyle | 'mixed' | null {
+  const styles = new Set(joined(all as unknown as El[]).map(({ arrow }) => (arrow.elbowed ? 'elbow' : 'straight')))
+  return styles.size === 0 ? null : styles.size === 1 ? ([...styles][0] as ArrowStyle) : 'mixed'
+}
+
+/**
+ * Redraw every arrow that joins two shapes as an elbow (right angles, around boxes in the
+ * way) or a straight line, keeping its bindings and moving its label with it.
+ */
+export function setArrowStyle(all: readonly ExcalidrawElement[], style: ArrowStyle): ExcalidrawElement[] {
+  const els = all.map((el) => ({ ...el })) as unknown as El[]
+  const changed = new Set<string>()
+  for (const { arrow, a, b } of joined(els)) {
+    if (style === 'elbow') routeElbow(arrow, a, b, obstaclesFor(els, a, b))
+    else {
+      arrow.elbowed = false
+      arrow.fixedSegments = null
+      arrow.roundness = null
+      arrow.startBinding = { elementId: a.id, focus: 0, gap: ARROW_GAP } as El['startBinding']
+      arrow.endBinding = { elementId: b.id, focus: 0, gap: ARROW_GAP } as El['endBinding']
+      routeArrow(arrow, a, b)
+    }
+    changed.add(arrow.id)
+  }
+  for (const text of els) {
+    if (!live(text) || text.type !== 'text' || !text.containerId || !changed.has(text.containerId)) continue
+    const arrow = els.find((e) => e.id === text.containerId)!
+    const [px, py] = labelSpot(arrow.points as Point[])
+    text.x = arrow.x + px - text.width / 2
+    text.y = arrow.y + py - text.height / 2
+    touch(text)
+  }
+  return els as unknown as ExcalidrawElement[]
+}
