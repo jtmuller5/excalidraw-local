@@ -35,11 +35,12 @@ const inside = (inner: El, outer: El): boolean =>
 export function graph(elements: readonly El[]) {
   const shown = elements.filter(live)
   const byId = new Map(shown.map((el) => [el.id, el]))
-  const containers = shown.filter((el) => CONTAINERS.has(el.type))
+  // Bands and package groups a layout drew sit behind shapes; they hold nothing.
+  const containers = shown.filter((el) => CONTAINERS.has(el.type) && !el.customData?.layoutShape)
   // A shape's parent: the one nesting recorded, else its frame, else the smallest container around it.
   const parent = new Map<string, string>()
   for (const el of shown) {
-    if (el.type === 'arrow' || el.type === 'line' || isLabel(el)) continue
+    if (el.type === 'arrow' || el.type === 'line' || isLabel(el) || el.customData?.layoutShape) continue
     const recorded = el.customData?.parentId as string | undefined
     if (recorded && byId.has(recorded)) {
       parent.set(el.id, recorded)
@@ -68,7 +69,7 @@ export type Graph = ReturnType<typeof graph>
 /** The smallest container holding a point. */
 function smallestAt(g: Graph, x: number, y: number): El | null {
   let best: El | null = null
-  for (const c of g.shown) if (CONTAINERS.has(c.type) && holds(c, x, y) && (!best || area(c) < area(best))) best = c
+  for (const c of g.shown) if (CONTAINERS.has(c.type) && !c.customData?.layoutShape && holds(c, x, y) && (!best || area(c) < area(best))) best = c
   return best
 }
 
@@ -125,7 +126,8 @@ function fade(elements: readonly El[], g: Graph, keep: Set<string>, tint: Map<st
   for (const id of keep) for (let p = g.parent.get(id); p && !kept.has(p); p = g.parent.get(p)) kept.add(p)
   for (const el of g.shown) {
     const container = labelOf(el)
-    if (container && kept.has(container)) kept.add(el.id)
+    if (el.customData?.layoutShape) kept.add(el.id)
+    else if (container && kept.has(container)) kept.add(el.id)
     else if (el.type === 'text' && !container) {
       const cx = el.x + el.width / 2
       const cy = el.y + el.height / 2

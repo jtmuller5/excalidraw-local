@@ -14,6 +14,8 @@ type Props = {
   onLayout(layout: Layout): void
   /** The drawing has a schema to lay out bands by. */
   canBand: boolean
+  /** Open the trace as its own drawing; only while a trace is on. */
+  onFlatten?(): void
   layout: Layout | null
 }
 
@@ -24,7 +26,7 @@ const keepFocus = (e: { preventDefault(): void }): void => e.preventDefault()
  * Tools for the whole drawing: trace the arrows from the selection, focus on where they start
  * or end, draw the arrows elbowed or straight, and lay the drawing out by its arrows.
  */
-export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arrowStyle, onArrowStyle, onLayout, canBand, layout }: Props) {
+export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arrowStyle, onArrowStyle, onLayout, canBand, layout, onFlatten }: Props) {
   const button = (label: string, title: string, run: () => void, disabled = false, on = false) => (
     <button className={on ? 'plain-button on' : 'plain-button'} title={title} disabled={disabled} onMouseDown={keepFocus} onClick={run}>
       {label}
@@ -61,6 +63,7 @@ export function DrawingTools({ status, canTrace, onTrace, onFocus, onClear, arro
       {status && (
         <div className="trace-row">
           <b>{status}</b>
+          {onFlatten && button('Flatten', 'Open the trace as its own drawing, one row per step', onFlatten)}
           {button('Clear', 'Show everything again', onClear)}
         </div>
       )}

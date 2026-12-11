@@ -26,7 +26,7 @@ import { EditorTabs } from './EditorTabs'
 import { useTabs } from './useTabs'
 import { Resizer } from './Resizer'
 import { SchemaDialog } from './SchemaDialog'
-import { createMerge, finish, mergeable, saveFolderOf } from './drawingOps'
+import { createFlattened, createMerge, finish, mergeable, saveFolderOf } from './drawingOps'
 import { highlight, sourcesOf } from './merge'
 import { bands, layoutOf } from './layout'
 import { isMerged } from '../../shared'
@@ -720,7 +720,15 @@ export function App({ pane }: { pane?: string } = {}) {
         await flush()
         await open(await createMerge(mergeable(tabs.tabs), nameOf))
       }),
-    /** Keep a merge: move it beside its sources and start naming it. */
+    /** Open the traced part of the drawing as its own drawing, one row per step of the call chain. */
+    flatten: () =>
+      run(async () => {
+        const path = pathRef.current
+        if (!path) return
+        await flush()
+        await open(await createFlattened(view.all(), path, nameOf(path), schema?.schema ?? null))
+      }),
+    /** Keep a merge or a flattened trace: move it beside its sources and start naming it. */
     saveMerged: () =>
       run(async () => {
         const path = pathRef.current
@@ -939,7 +947,7 @@ export function App({ pane }: { pane?: string } = {}) {
             <section className="view-controls">
               {isMerged(doc.path) && (
                 <div className="layer-chips merge-row">
-                  <span className="view-label">Highlight</span>
+                  {sourcesOf(view.all()).length > 0 && <span className="view-label">Highlight</span>}
                   {sourcesOf(view.all()).map((source) => (
                     <button key={source} className={lit === source ? 'layer-chip source-chip on' : 'layer-chip source-chip'} title={`Fade what ${source} did not add`} onClick={() => actions.highlightSource(source)}>
                       {source}
@@ -989,6 +997,7 @@ export function App({ pane }: { pane?: string } = {}) {
               onClear={clearTrace}
               arrowStyle={arrowStyleOf(view.all())}
               canBand={!!schema?.schema.types.length}
+              onFlatten={traced?.startsWith('Call') ? actions.flatten : undefined}
               layout={layoutOf(view.all())}
               onArrowStyle={arrowStyle}
               onLayout={layout}
